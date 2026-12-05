@@ -11,7 +11,8 @@ import java.util.List;
  */
 final class Ajustes {
     // Opciones de cada ajuste: valor guardado y texto que ve el usuario.
-    static final String[][] FPS = {{"30", "30 (normal)"}, {"60a", "60 adaptable"}, {"60", "60 (máximo)"}};
+    static final String[][] FPS = {{"30", "30 (normal)"}, {"60a", "60 adaptable"}, {"60e", "60 estable"},
+            {"60", "60 (máximo)"}};
     static final String[][] ASPECTO = {{"16:9", "16:9 (original)"}, {"21:9", "Pantalla completa"}};
     static final String[][] ESCALADO = {{"nativa", "Nativa 720p"}, {"calidad", "Calidad"},
             {"equilibrado", "Equilibrado"}, {"rendimiento", "Rendimiento"}};
@@ -92,12 +93,15 @@ final class Ajustes {
             args.add("--mua_language_dir=" + new java.io.File(cache, "idioma/" + idioma).getAbsolutePath());
         }
         // "60a": 60 que baja solo a 30 con el teléfono caliente o perdiendo cuadros (frame_limiter.cpp).
-        boolean adaptable = "60a".equals(get("fps"));
-        args.add("--mua_frame_rate=" + (adaptable ? "60" : get("fps")));
+        // "60e": 60 fijos; dibuja como mínimo con FSR Calidad para que la GPU aguante 60 aunque el teléfono se caliente.
+        String fps = get("fps");
+        boolean adaptable = "60a".equals(fps);
+        boolean estable = "60e".equals(fps);
+        args.add("--mua_frame_rate=" + (adaptable || estable ? "60" : fps));
         args.add("--mua_adaptive_fps=" + adaptable);
         args.add("--mua_show_frame_counter=" + on("contador"));
         args.add("--mua_aspect_ratio=" + get("aspecto"));
-        String escalado = get("escalado");
+        String escalado = escaladoEfectivo();
         if ("nativa".equals(escalado)) {
             args.add("--mua_upscaler=off");
         } else {
@@ -116,5 +120,11 @@ final class Ajustes {
         args.add("--async_shader_compilation=" + on("shaders_async"));
         args.add("--mua_hd_text=" + on("texto_hd"));
         args.add("--log_level=" + (on("log_detallado") ? "debug" : "info"));
+    }
+
+    /** El escalado con el que arranca el juego: "60 estable" no deja dibujar a resolución nativa. */
+    String escaladoEfectivo() {
+        String escalado = get("escalado");
+        return "60e".equals(get("fps")) && "nativa".equals(escalado) ? "calidad" : escalado;
     }
 }
