@@ -237,6 +237,70 @@ public class MuaActivity extends SDLActivity
         Process.killProcess(Process.myPid());
     }
 
+    // ---------------------------------------------------------------- respaldo de partidas
+
+    private static final int EXPORTAR = 41, IMPORTAR = 42;
+
+    @Override
+    public void exportarPartidas() {
+        String fecha = new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT)
+                .format(new java.util.Date());
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/zip").putExtra(Intent.EXTRA_TITLE, "MUA-partidas-" + fecha + ".zip");
+        startActivityForResult(i, EXPORTAR);
+    }
+
+    @Override
+    public void importarPartidas() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Importar partidas")
+                .setMessage("Se reemplazarán las partidas y logros actuales por los del respaldo (los de ahora "
+                        + "quedan en user_data/mua1.antes) y el juego se reiniciará. Lo no guardado se pierde.")
+                .setPositiveButton("Elegir respaldo", (d, w) -> {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("*/*")
+                            .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip",
+                                    "application/x-zip-compressed", "application/octet-stream"});
+                    startActivityForResult(i, IMPORTAR);
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if ((requestCode != EXPORTAR && requestCode != IMPORTAR) || resultCode != RESULT_OK || data == null
+                || data.getData() == null) {
+            return;
+        }
+        android.net.Uri uri = data.getData();
+        File userData = new File(base, "user_data");
+        new Thread(() -> {
+            String msg;
+            boolean reiniciar = false;
+            try {
+                if (requestCode == EXPORTAR) {
+                    int n = Partidas.exportar(this, userData, uri);
+                    msg = "Partidas exportadas (" + n + " archivos).";
+                } else {
+                    int n = Partidas.importar(this, userData, uri);
+                    msg = "Partidas importadas (" + n + " archivos). Reiniciando el juego…";
+                    reiniciar = true;
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Respaldo de partidas", e);
+                msg = (requestCode == EXPORTAR ? "No se pudo exportar: " : "No se pudo importar: ") + e.getMessage();
+            }
+            final String texto = msg;
+            final boolean reinicio = reiniciar;
+            runOnUiThread(() -> {
+                android.widget.Toast.makeText(this, texto, android.widget.Toast.LENGTH_LONG).show();
+                if (reinicio) mLayout.postDelayed(this::reiniciarJuego, 1500);
+            });
+        }, "partidas").start();
+    }
+
     /** La tecla Atrás del teléfono abre/cierra el menú (el botón B de un mando sigue llegando al juego). */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {

@@ -24,6 +24,8 @@ final class PanelAjustes extends FrameLayout {
         void aplicarControles();
         void reiniciarJuego();
         void cerrarPanel();
+        void exportarPartidas();
+        void importarPartidas();
     }
 
     private static final int CYAN = 0xFF3FE0FF, GOLD = 0xFFF2C14E, TEXTO = 0xFFE6F7FF, TENUE = 0xFF8AA7B4;
@@ -117,6 +119,17 @@ final class PanelAjustes extends FrameLayout {
             @Override public void onStopTrackingTouch(SeekBar s) {}
         });
         lista.addView(barra);
+
+        seccion(lista, "PARTIDAS");
+        TextView ayudaPartidas = texto("Guarda tus partidas y logros en un .zip (Descargas, Drive…) para no "
+                + "perderlas al reinstalar o cambiar de teléfono.", 13, TENUE, false);
+        lista.addView(ayudaPartidas);
+        LinearLayout filaPartidas = new LinearLayout(context);
+        filaPartidas.setGravity(Gravity.CENTER);
+        filaPartidas.setPadding(0, px(6), 0, px(4));
+        filaPartidas.addView(boton("Exportar partidas", false, v -> acciones.exportarPartidas()));
+        filaPartidas.addView(boton("Importar partidas", false, v -> acciones.importarPartidas()));
+        lista.addView(filaPartidas);
 
         aviso = texto("", 13, GOLD, false);
         aviso.setPadding(0, px(6), 0, px(4));
