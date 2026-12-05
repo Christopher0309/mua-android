@@ -1,0 +1,43 @@
+From d3445da7d107c29311010da2fb04e81bc35d750f Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sat, 5 Dec 2026 11:37:58 -0400
+Subject: [PATCH] Android: system_info sin glibc
+
+---
+ src/system_info.cpp | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/src/system_info.cpp b/src/system_info.cpp
+index 21744ba..9048986 100644
+--- a/src/system_info.cpp
++++ b/src/system_info.cpp
+@@ -17,8 +17,13 @@
+ #include <intrin.h>
+ #endif
+ #else
++#if !defined(__ANDROID__)
+ #include <gnu/libc-version.h>
++#endif
+ #include <sys/utsname.h>
++#if defined(__ANDROID__)
++#include <android/api-level.h>
++#endif
+ #include <unistd.h>
+ 
+ #include <fstream>
+@@ -159,8 +164,12 @@ std::string OsDescription() {
+   const std::string distribution = LinuxDistribution();
+   std::string name = distribution.empty() ? "Linux" : "Linux " + distribution;
+   const std::string kernel = uname(&info) == 0 && info.release[0] != '\0' ? std::string(info.release) : "unknown";
++#if defined(__ANDROID__)
++  return "Android (kernel " + kernel + ", API " + std::to_string(android_get_device_api_level()) + ")";
++#else
+   return name + " (kernel " + kernel + ", glibc " + gnu_get_libc_version() + ")";
+ #endif
++#endif
+ }
+ 
+ std::string CpuDescription() {
+-- 
+2.43.0
+

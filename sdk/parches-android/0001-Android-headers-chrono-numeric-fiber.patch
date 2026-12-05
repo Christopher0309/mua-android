@@ -1,0 +1,142 @@
+From 686518956bb38be16185ab3535912e5a8ac9b269 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sat, 5 Dec 2026 11:20:25 -0400
+Subject: [PATCH 1/3] Android: headers chrono, numeric, fiber
+
+---
+ include/rex/chrono/chrono.h  |  5 +++--
+ include/rex/string/numeric.h | 13 +++++++------
+ include/rex/thread/fiber.h   | 37 +++++++++++++++++++++++++++++++++++-
+ 3 files changed, 46 insertions(+), 9 deletions(-)
+
+diff --git a/include/rex/chrono/chrono.h b/include/rex/chrono/chrono.h
+index d876846..fa6485c 100644
+--- a/include/rex/chrono/chrono.h
++++ b/include/rex/chrono/chrono.h
+@@ -116,8 +116,9 @@ using XSystemClock = detail::NtSystemClock<detail::Domain::Guest>;
+ 
+ namespace std::chrono {
+ 
+-#ifdef __APPLE__
+-// Apple libc++ does not expose clock_time_conversion or clock_cast.
++#if defined(__APPLE__) || defined(__ANDROID__)
++// Apple and Android libc++ versions used by the supported SDKs do not expose
++// clock_time_conversion or clock_cast.
+ template <class, class>
+ struct clock_time_conversion {};
+ 
+diff --git a/include/rex/string/numeric.h b/include/rex/string/numeric.h
+index 85994c7..772bdb0 100644
+--- a/include/rex/string/numeric.h
++++ b/include/rex/string/numeric.h
+@@ -26,7 +26,7 @@
+ #include <rex/string/utf8.h>
+ #include <rex/vec128.h>
+ 
+-#if REX_PLATFORM_MAC
++#if REX_PLATFORM_MAC || REX_PLATFORM_ANDROID
+ #include <locale.h>
+ #endif
+ 
+@@ -114,14 +114,15 @@ inline T ifs(const std::string_view value, bool force_hex) {
+   return result;
+ }
+ 
+-#if REX_PLATFORM_MAC
++#if REX_PLATFORM_MAC || REX_PLATFORM_ANDROID
+ template <typename T>
+ inline std::from_chars_result portable_float_from_chars(const char* first, const char* last,
+                                                         T& value) {
+   static_assert(std::is_same_v<T, float> || std::is_same_v<T, double>);
+ 
+-  // AppleClang's libc++ does not provide floating-point std::from_chars on all
+-  // supported SDK versions. Match from_chars semantics with a C-locale parser:
++  // AppleClang's and Android's libc++ do not provide floating-point
++  // std::from_chars on every supported SDK/API level. Match its semantics with
++  // a C-locale parser:
+   // no leading whitespace or '+', no global locale dependency, and distinct
+   // invalid-input and range errors.
+   if (first == last || *first == '+' || *first == ' ' || *first == '\f' || *first == '\n' ||
+@@ -189,7 +190,7 @@ inline T fpfs(const std::string_view value, bool force_hex) {
+     }
+     std::memcpy(&result, &pun, sizeof(PUN));
+   } else {
+-#if REX_PLATFORM_MAC
++#if REX_PLATFORM_MAC || REX_PLATFORM_ANDROID
+     auto [p, error] = portable_float_from_chars(range.data(), range.data() + range.size(), result);
+ #else
+     auto [p, error] = std::from_chars(range.data(), range.data() + range.size(), result,
+@@ -316,7 +317,7 @@ inline vec128_t from_string<vec128_t>(const std::string_view value, bool force_h
+         assert_always();
+         return vec128_t();
+       }
+-#if REX_PLATFORM_MAC
++#if REX_PLATFORM_MAC || REX_PLATFORM_ANDROID
+       auto result = detail::portable_float_from_chars(p, end, v.f32[i]);
+ #else
+       auto result = std::from_chars(p, end, v.f32[i], std::chars_format::general);
+diff --git a/include/rex/thread/fiber.h b/include/rex/thread/fiber.h
+index 352af67..fe4cc53 100644
+--- a/include/rex/thread/fiber.h
++++ b/include/rex/thread/fiber.h
+@@ -14,7 +14,12 @@
+ #include <rex/platform.h>
+ #include <cstddef>
+ 
+-#if REX_PLATFORM_LINUX || REX_PLATFORM_MAC
++// Switch and Android ARM64 use the AAPCS64 assembly backend. Switch goes
++// before Linux because platform.h also enables the Linux compatibility layer.
++#if REX_PLATFORM_SWITCH || (REX_PLATFORM_ANDROID && REX_ARCH_ARM64)
++#include <cstdint>
++#include <vector>
++#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+ #if REX_PLATFORM_MAC && !defined(_XOPEN_SOURCE)
+ // Darwin hides the deprecated ucontext APIs unless _XOPEN_SOURCE is defined
+ // before including <ucontext.h>.
+@@ -25,6 +30,12 @@
+ #include <vector>
+ #endif
+ 
++#if REX_PLATFORM_SWITCH || (REX_PLATFORM_ANDROID && REX_ARCH_ARM64)
++/// First C++ code that runs on a new AAPCS64 fiber. It is called by the
++/// assembly trampoline in fiber_switch.cpp, and never returns.
++extern "C" [[noreturn]] void rex_fiber_trampoline(void);
++#endif
++
+ namespace rex::thread {
+ 
+ /// Host OS fiber primitive.
+@@ -56,6 +67,30 @@ struct Fiber {
+ #if REX_PLATFORM_WIN32
+   void* handle_ = nullptr;
+   bool is_thread_fiber_ = false;
++#elif REX_PLATFORM_SWITCH || (REX_PLATFORM_ANDROID && REX_ARCH_ARM64)
++ public:
++  /// Registers AAPCS64 requires the callee to preserve. They are all that needs saving in a
++  /// cooperative context switch: the compiler has already saved the volatile ones before calling
++  /// SwitchTo.
++  ///
++  /// The order matters: fiber_switch.cpp reads it from assembly at fixed offsets, and checks with
++  /// static_assert that it has not moved.
++  struct Context {
++    uint64_t x19, x20, x21, x22, x23, x24, x25, x26, x27, x28;
++    uint64_t fp;   // x29
++    uint64_t lr;   // x30, where ret jumps to
++    uint64_t sp;
++    uint64_t d8, d9, d10, d11, d12, d13, d14, d15;  // only the low 64 bits
++  };
++
++ private:
++  Context context_{};
++  std::vector<uint8_t> stack_;
++  void (*entry_)(void*) = nullptr;
++  void* arg_ = nullptr;
++  bool is_thread_fiber_ = false;
++
++  friend void ::rex_fiber_trampoline(void);
+ #elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+   ucontext_t context_{};
+   std::vector<uint8_t> stack_;
+-- 
+2.43.0
+
