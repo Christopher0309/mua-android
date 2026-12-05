@@ -85,6 +85,15 @@ public class MuaActivity extends SDLActivity
         inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
         inputManager.registerInputDeviceListener(this, null);
         actualizarVisibilidadControles();
+
+        // Android 13+ con "Atrás predictivo" (obligatorio desde targetSdk 36): el gesto o la tecla Atrás ya no llega
+        // como KEYCODE_BACK y, sin un callback, el sistema cierra la actividad (y con ella el juego).
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
+                        if (controles == null || !controles.isEditing()) onMenuRequested();
+                    });
+        }
     }
 
     @Override

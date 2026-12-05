@@ -68,6 +68,13 @@ public class InstalarActivity extends Activity {
             return;
         }
         construirPantalla();
+        // Atrás predictivo (Android 13+): sin esto el sistema cerraría la pantalla en medio de la copia.
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
+                        if (!ocupado) finish();
+                    });
+        }
     }
 
     private void abrirJuego() {
