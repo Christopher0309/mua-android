@@ -1,7 +1,7 @@
 From 8b43a4e51f989a1a4a98e3dc8b4be0c61d3a7472 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Sat, 5 Dec 2026 11:28:27 -0400
-Subject: [PATCH 2/3] =?UTF-8?q?Android:=20capa=20de=20plataforma=20(memori?=
+Subject: [PATCH 2/4] =?UTF-8?q?Android:=20capa=20de=20plataforma=20(memori?=
  =?UTF-8?q?a,=20hilos,=20fibras=20ARM64,=20ventana=20SDL,=20superficie=20V?=
  =?UTF-8?q?ulkan,=20adrenotools,=20entrada=20t=C3=A1ctil/vibraci=C3=B3n)?=
  =?UTF-8?q?=20sobre=20parches=20MUA?=

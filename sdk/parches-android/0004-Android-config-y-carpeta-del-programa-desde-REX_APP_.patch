@@ -1,0 +1,31 @@
+From ea864a12bd239040b67c63a3a054cc55c2f2dc75 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sat, 5 Dec 2026 11:52:39 -0400
+Subject: [PATCH 4/4] Android: config y carpeta del programa desde
+ REX_APP_FOLDER
+
+---
+ src/ui/rex_app.cpp | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/src/ui/rex_app.cpp b/src/ui/rex_app.cpp
+index 236bfca..56341f0 100644
+--- a/src/ui/rex_app.cpp
++++ b/src/ui/rex_app.cpp
+@@ -104,6 +104,13 @@ bool ReXApp::OnInitialize() {
+ 
+ bool ReXApp::SetupEnvironment() {
+   auto exe_dir = rex::filesystem::GetExecutableFolder();
++#if REX_PLATFORM_ANDROID
++  // En Android el "ejecutable" es app_process en /system/bin: la configuración (<app>.toml) y los
++  // archivos que van junto al programa viven en la carpeta de la app que fija la actividad.
++  if (const char* app_folder = std::getenv("REX_APP_FOLDER"); app_folder && *app_folder) {
++    exe_dir = app_folder;
++  }
++#endif
+ 
+   std::filesystem::path game_dir;
+   std::string game_data_cvar = REXCVAR_GET(game_data_root);
+-- 
+2.43.0
+

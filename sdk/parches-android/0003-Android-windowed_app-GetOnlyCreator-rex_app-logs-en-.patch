@@ -1,7 +1,7 @@
 From e7316c4620546c7bd03e05241a982547104e2ea7 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Sat, 5 Dec 2026 11:37:57 -0400
-Subject: [PATCH 3/3] Android: windowed_app GetOnlyCreator, rex_app logs en
+Subject: [PATCH 3/4] Android: windowed_app GetOnlyCreator, rex_app logs en
  user_data (sin cambios de FH2)
 
 ---
