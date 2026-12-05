@@ -123,6 +123,26 @@ public class MuaActivity extends SDLActivity
         actualizarPausa();
         termico.removeCallbacks(medirTermico);
         termico.post(medirTermico);
+        aplicarTrucos();
+    }
+
+    // ---------------------------------------------------------------- trucos del port (cheats.cpp)
+
+    private static native void nativeSetCheats(boolean vida, boolean energia, int creditos, boolean turbo);
+
+    @Override
+    public void aplicarTrucos() {
+        int creditos;
+        try {
+            creditos = Integer.parseInt(ajustes.get("truco_creditos"));
+        } catch (NumberFormatException e) {
+            creditos = 0;
+        }
+        try {
+            nativeSetCheats(ajustes.on("truco_vida"), ajustes.on("truco_energia"), creditos, ajustes.on("truco_turbo"));
+        } catch (UnsatisfiedLinkError ignored) {
+            // libmain.so todavía no está cargada.
+        }
     }
 
     // ---------------------------------------------------------------- temperatura (60 adaptable)
@@ -202,7 +222,13 @@ public class MuaActivity extends SDLActivity
             cerrarPanel();
             return;
         }
-        panel = new PanelAjustes(this, ajustes, controles, this);
+        abrirPanel(false);
+    }
+
+    @Override
+    public void abrirPanel(boolean trucos) {
+        if (panel != null) mLayout.removeView(panel);
+        panel = new PanelAjustes(this, ajustes, controles, this, trucos);
         mLayout.addView(panel, new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
         actualizarPausa();

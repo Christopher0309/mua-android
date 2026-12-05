@@ -25,6 +25,9 @@ final class PanelAjustes extends FrameLayout {
         void reiniciarJuego();
         void cerrarPanel();
         void exportarPartidas();
+        void aplicarTrucos();
+        /** Cambia entre el panel de ajustes y el de trucos. */
+        void abrirPanel(boolean trucos);
         void importarPartidas();
     }
 
@@ -37,7 +40,7 @@ final class PanelAjustes extends FrameLayout {
     private final TextView aviso;
     private final List<Runnable> refrescos = new ArrayList<>();
 
-    PanelAjustes(Context context, Ajustes ajustes, TouchControlsView controles, Acciones acciones) {
+    PanelAjustes(Context context, Ajustes ajustes, TouchControlsView controles, Acciones acciones, boolean trucos) {
         super(context);
         this.ajustes = ajustes;
         this.acciones = acciones;
@@ -61,7 +64,7 @@ final class PanelAjustes extends FrameLayout {
         lp.setMargins(0, px(14), 0, px(14));
         addView(tarjeta, lp);
 
-        TextView titulo = texto("AJUSTES DEL PORT", 20, CYAN, true);
+        TextView titulo = texto(trucos ? "TRUCOS" : "AJUSTES DEL PORT", 20, trucos ? GOLD : CYAN, true);
         titulo.setLetterSpacing(0.12f);
         tarjeta.addView(titulo);
 
@@ -71,10 +74,12 @@ final class PanelAjustes extends FrameLayout {
         scroll.addView(lista);
         tarjeta.addView(scroll, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
+        if (trucos) {
+            construirTrucos(lista);
+        } else {
         seccion(lista, "IDIOMA");
         opciones(lista, "Textos del juego",
-                "Menús, misiones, diálogos y subtítulos. Las voces siguen en inglés. Español: la primera vez "
-                        + "se prepara en unos segundos.",
+                "Menús, misiones, diálogos y subtítulos. Las voces siguen en inglés.",
                 "idioma", Ajustes.IDIOMA);
 
         seccion(lista, "GRÁFICOS");
@@ -130,6 +135,7 @@ final class PanelAjustes extends FrameLayout {
         filaPartidas.addView(boton("Exportar partidas", false, v -> acciones.exportarPartidas()));
         filaPartidas.addView(boton("Importar partidas", false, v -> acciones.importarPartidas()));
         lista.addView(filaPartidas);
+        }
 
         aviso = texto("", 13, GOLD, false);
         aviso.setPadding(0, px(6), 0, px(4));
@@ -137,11 +143,32 @@ final class PanelAjustes extends FrameLayout {
 
         LinearLayout botones = new LinearLayout(context);
         botones.setGravity(Gravity.CENTER);
+        if (trucos) {
+            botones.addView(boton("Ajustes", false, v -> acciones.abrirPanel(false)));
+            botones.addView(boton("Volver al juego", true, v -> acciones.cerrarPanel()));
+            tarjeta.addView(botones);
+            actualizarAviso();
+            return;
+        }
+        botones.addView(boton("Trucos", false, v -> acciones.abrirPanel(true)));
         botones.addView(boton("Editar controles", false, v -> acciones.editarControles()));
         botones.addView(boton("Reiniciar y aplicar", true, v -> acciones.reiniciarJuego()));
         botones.addView(boton("Volver al juego", false, v -> acciones.cerrarPanel()));
         tarjeta.addView(botones);
         actualizarAviso();
+    }
+
+    /** El apartado de trucos: los del port (cheats.cpp), que se aplican al instante. */
+    private void construirTrucos(LinearLayout lista) {
+        lista.addView(texto("Se aplican al instante, sin reiniciar, y se recuerdan para la próxima vez.", 13, TENUE,
+                false));
+        seccion(lista, "HÉROES");
+        interruptor(lista, "Vida infinita", "Tus héroes no pierden vida.", "truco_vida");
+        interruptor(lista, "Energía infinita", "Poderes sin gastar energía.", "truco_energia");
+        interruptor(lista, "Turbo de ataque", "Mantén pulsado Atacar para golpear sin parar.", "truco_turbo");
+        seccion(lista, "PROGRESO");
+        opciones(lista, "Créditos de S.H.I.E.L.D.", "Multiplica los créditos que ganas.", "truco_creditos",
+                Ajustes.CREDITOS);
     }
 
     private void seccion(LinearLayout lista, String nombre) {
@@ -219,6 +246,7 @@ final class PanelAjustes extends FrameLayout {
         if (key.equals("controles") || key.equals("vibracion") || key.equals("sostenido")) {
             acciones.aplicarControles();
         }
+        if (key.startsWith("truco_")) acciones.aplicarTrucos();
         actualizarAviso();
     }
 

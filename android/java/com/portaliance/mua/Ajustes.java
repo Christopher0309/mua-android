@@ -19,6 +19,7 @@ final class Ajustes {
     static final String[][] CONTROLES = {{"auto", "Auto (ocultar con mando)"}, {"siempre", "Siempre"},
             {"nunca", "Nunca"}};
     // Idiomas del juego: los dos que trae el disco de EE. UU.
+    static final String[][] CREDITOS = {{"0", "Normal"}, {"2", "x2"}, {"5", "x5"}, {"10", "x10"}};
     static final String[][] IDIOMA = {{"eng", "English"}, {"ita", "Italiano"}};
 
     private final SharedPreferences prefs;
@@ -50,6 +51,7 @@ final class Ajustes {
             case "escalado": return "nativa";
             case "aniso": return "2";
             case "controles": return "auto";
+            case "truco_creditos": return "0";
             default: return "";
         }
     }

@@ -10,6 +10,7 @@
 
 #include <rex/input/sdl/sdl_input_driver.h>
 
+#include "cheats.h"
 #include "frame_limiter.h"
 
 extern "C" JNIEXPORT void JNICALL Java_com_portaliance_mua_TouchControlsView_nativeSetTouchState(
@@ -43,6 +44,19 @@ void PauseWorker() {
 }
 
 }  // namespace
+
+// Trucos del port (cheats.cpp) desde el panel de ajustes: se aplican a la sesión, al instante.
+extern "C" JNIEXPORT void JNICALL Java_com_portaliance_mua_MuaActivity_nativeSetCheats(JNIEnv*, jclass, jboolean vida,
+                                                                                       jboolean energia,
+                                                                                       jint creditos,
+                                                                                       jboolean turbo) {
+  using namespace mua::cheats;
+  if (Enabled(Cheat::Health) != (vida == JNI_TRUE)) ToggleForSession(Cheat::Health);
+  if (Enabled(Cheat::Energy) != (energia == JNI_TRUE)) ToggleForSession(Cheat::Energy);
+  const CoinMultiplier quiero = ParseCoinMultiplier(creditos);
+  for (int i = 0; i < 4 && Multiplier() != quiero; ++i) CycleMultiplierForSession();
+  if (Turbo() != (turbo == JNI_TRUE)) ToggleTurboForSession();
+}
 
 // Estado térmico del teléfono para el modo "60 adaptable" (MuaActivity.java lo manda cada 2 s).
 extern "C" JNIEXPORT void JNICALL Java_com_portaliance_mua_MuaActivity_nativeSetThermal(JNIEnv*, jclass,

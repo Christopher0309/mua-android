@@ -23,7 +23,7 @@ LD_LIBRARY_PATH="$B" SDL_VIDEO_DRIVER=x11 ./mua_pc_test \
   --mua_games_root="$D/game" --game_data_root="$D/game/mua1" \
   --user_data_root="$D/user_data" --cache_root="$D/cache" \
   --mua_skip_intro=true --fullscreen=false --window_width=960 --window_height=540 \
-  --log_level=info --log_flush_interval=1 --log_file="$D/run.log" > "$D/stdout.log" 2>&1 &
+  --log_level=info --log_flush_interval=1 --log_file="$D/run.log" ${MUA_EXTRA:-} > "$D/stdout.log" 2>&1 &
 PID=$!
 for i in $(seq 1 60); do WIN=$(xdotool search --name "Marvel" 2>/dev/null | head -1); [ -n "$WIN" ] && break; sleep 1; done
 echo "ventana: ${WIN:-ninguna}"
