@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.portaliance.mua"
-    android:versionCode="2"
-    android:versionName="0.1.2">
+    android:versionCode="10"
+    android:versionName="0.1.10">
 
     <uses-feature android:name="android.hardware.vulkan.version"
         android:version="0x00401000" android:required="true" />
@@ -17,7 +17,8 @@
         android:extractNativeLibs="true"
         android:hasCode="true"
         android:isGame="true"
-        android:label="MUA Port"
+        android:icon="@mipmap/ic_launcher"
+        android:label="MUA Android"
         android:largeHeap="true"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
 
@@ -33,5 +34,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ReinicioActivity"
+            android:exported="false"
+            android:process=":reinicio"
+            android:taskAffinity="com.portaliance.mua.reinicio"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
     </application>
 </manifest>

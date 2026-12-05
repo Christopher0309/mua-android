@@ -1,8 +1,19 @@
 package com.portaliance.mua;
 
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.hardware.input.InputManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.os.Process;
 import android.system.Os;
 import android.util.Log;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.WindowManager;
+import android.widget.RelativeLayout;
 
 import org.libsdl.app.SDLActivity;
 
@@ -22,13 +33,19 @@ import java.util.List;
  *     cache/            caché de shaders y pipelines
  *     home/logs/        registros
  */
-public class MuaActivity extends SDLActivity {
+public class MuaActivity extends SDLActivity
+        implements TouchControlsView.Host, PanelAjustes.Acciones, InputManager.InputDeviceListener {
     private static final String TAG = "MuaPort";
 
     private File base;
+    private Ajustes ajustes;
+    private TouchControlsView controles;
+    private PanelAjustes panel;
+    private InputManager inputManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ajustes = new Ajustes(this);
         base = getExternalFilesDir(null);
         if (base == null) {
             base = getFilesDir();
@@ -49,6 +66,68 @@ public class MuaActivity extends SDLActivity {
         }
         Log.i(TAG, "Datos en " + base.getAbsolutePath());
         super.onCreate(savedInstanceState);
+
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 28) {
+            // Usar también la zona de la cámara frontal.
+            getWindow().getAttributes().layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+        aplicarRendimiento();
+        pedir60Hz();
+
+        if (mLayout != null) {
+            controles = new TouchControlsView(this);
+            controles.setHost(this);
+            mLayout.addView(controles, new RelativeLayout.LayoutParams(
+                    RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+        }
+        inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
+        inputManager.registerInputDeviceListener(this, null);
+        actualizarVisibilidadControles();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (inputManager != null) inputManager.unregisterInputDeviceListener(this);
+        super.onDestroy();
+    }
+
+    // ---------------------------------------------------------------- pausa
+
+    private static native void nativeSetPaused(boolean paused);
+
+    private boolean enPrimerPlano = true;
+    private boolean editando;
+
+    @Override
+    protected void onPause() {
+        enPrimerPlano = false;
+        actualizarPausa();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        enPrimerPlano = true;
+        actualizarPausa();
+    }
+
+    /** El juego se detiene (y su audio) fuera de pantalla, con el menú del port abierto o editando controles. */
+    private void actualizarPausa() {
+        boolean pausa = !enPrimerPlano || panel != null || editando;
+        try {
+            nativeSetPaused(pausa);
+        } catch (UnsatisfiedLinkError ignored) {
+            // libmain.so todavía no está cargada.
+        }
+    }
+
+    @Override
+    public void onEditingChanged(boolean editing) {
+        editando = editing;
+        actualizarPausa();
     }
 
     @Override
@@ -64,15 +143,143 @@ public class MuaActivity extends SDLActivity {
         args.add("--user_data_root=" + new File(base, "user_data").getAbsolutePath());
         args.add("--cache_root=" + new File(base, "cache").getAbsolutePath());
         args.add("--gpu_plugin=xenos");
-        // Pruebas: arranca directo en la pantalla de título, sin videos de inicio.
-        args.add("--mua_skip_intro=true");
         args.add("--fullscreen=true");
         // Muchas GPU móviles no tienen geometry shaders ni fillModeNonSolid; el runtime tiene alternativas.
         args.add("--no-vulkan_require_geometry_shader");
         args.add("--no-vulkan_require_fill_mode_non_solid");
-        args.add("--log_level=debug");
         args.add("--log_flush_interval=1");
+        ajustes.agregarArgumentos(args);
+        Log.i(TAG, "Argumentos: " + args);
         return args.toArray(new String[0]);
+    }
+
+    /** SDL elige la orientación según el tamaño de la ventana; el juego siempre va en horizontal. */
+    @Override
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+        runOnUiThread(() -> setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE));
+    }
+
+    // ---------------------------------------------------------------- menú del port
+
+    @Override
+    public void onMenuRequested() {
+        if (panel != null) {
+            cerrarPanel();
+            return;
+        }
+        panel = new PanelAjustes(this, ajustes, controles, this);
+        mLayout.addView(panel, new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+        actualizarPausa();
+    }
+
+    @Override
+    public boolean vibrationEnabled() {
+        return ajustes.on("vibracion");
+    }
+
+    @Override
+    public void editarControles() {
+        cerrarPanel();
+        if (controles != null) {
+            controles.setPadVisible(true);
+            controles.startEditing();
+        }
+    }
+
+    @Override
+    public void aplicarControles() {
+        actualizarVisibilidadControles();
+        aplicarRendimiento();
+    }
+
+    @Override
+    public void cerrarPanel() {
+        if (panel != null) {
+            mLayout.removeView(panel);
+            panel = null;
+        }
+        actualizarVisibilidadControles();
+        actualizarPausa();
+    }
+
+    @Override
+    public void reiniciarJuego() {
+        Log.i(TAG, "Reiniciando para aplicar ajustes");
+        startActivity(new Intent(this, ReinicioActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        finishAndRemoveTask();
+        Process.killProcess(Process.myPid());
+    }
+
+    /** La tecla Atrás del teléfono abre/cierra el menú (el botón B de un mando sigue llegando al juego). */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && !esMando(event.getDevice())) {
+            if (event.getAction() == KeyEvent.ACTION_UP && (controles == null || !controles.isEditing())) {
+                onMenuRequested();
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    // ---------------------------------------------------------------- mando físico
+
+    @Override public void onInputDeviceAdded(int id) { actualizarVisibilidadControles(); }
+    @Override public void onInputDeviceRemoved(int id) { actualizarVisibilidadControles(); }
+    @Override public void onInputDeviceChanged(int id) { actualizarVisibilidadControles(); }
+
+    private void actualizarVisibilidadControles() {
+        if (controles == null) return;
+        String modo = ajustes.get("controles");
+        boolean visible;
+        if ("siempre".equals(modo)) visible = true;
+        else if ("nunca".equals(modo)) visible = false;
+        else visible = !hayMandoFisico();
+        controles.setPadVisible(visible);
+    }
+
+    private static boolean hayMandoFisico() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d != null && !d.isVirtual() && esMando(d)) return true;
+        }
+        return false;
+    }
+
+    private static boolean esMando(InputDevice d) {
+        if (d == null) return false;
+        int s = d.getSources();
+        return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    // ---------------------------------------------------------------- rendimiento
+
+    /**
+     * El juego nunca pasa de 60 FPS: pide a la pantalla (120 Hz adaptable en el S25 Ultra) un modo de 60 Hz.
+     * Con VSync (FIFO) eso pone el tope de 60 y la pantalla gasta menos que a 120 Hz.
+     */
+    private void pedir60Hz() {
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        android.view.Display display = getWindowManager().getDefaultDisplay();
+        android.view.Display.Mode actual = display.getMode();
+        for (android.view.Display.Mode m : display.getSupportedModes()) {
+            if (Math.abs(m.getRefreshRate() - 60f) < 1f && m.getPhysicalWidth() == actual.getPhysicalWidth()
+                    && m.getPhysicalHeight() == actual.getPhysicalHeight()) {
+                lp.preferredDisplayModeId = m.getModeId();
+                break;
+            }
+        }
+        lp.preferredRefreshRate = 60f;
+        getWindow().setAttributes(lp);
+    }
+
+    private void aplicarRendimiento() {
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null && pm.isSustainedPerformanceModeSupported()) {
+            getWindow().setSustainedPerformanceMode(ajustes.on("sostenido"));
+        }
     }
 
     /** Copia un archivo de assets/ a la carpeta de la app si todavía no existe (el usuario puede editarlo). */

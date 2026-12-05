@@ -104,7 +104,8 @@ target_compile_options(mua_recomp PRIVATE ${MUA_RECOMP_FLAGS})
 
 # libmain.so: SDLActivity la carga y llama a su SDL_main.
 if(ANDROID)
-    add_library(main SHARED ${MUA_HOST_SOURCES} ${MUA_RUNTIME_SOURCES})
+    add_library(main SHARED ${MUA_HOST_SOURCES} ${MUA_RUNTIME_SOURCES}
+        "${CMAKE_CURRENT_SOURCE_DIR}/touch_gamepad_jni.cpp")
     target_link_libraries(main PRIVATE android log)
 else()
     add_executable(main ${MUA_HOST_SOURCES} ${MUA_RUNTIME_SOURCES})

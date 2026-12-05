@@ -31,8 +31,16 @@ sleep 8
 for n in $(seq -w 1 "$PASOS"); do
   kill -0 $PID 2>/dev/null || { echo "el juego terminó (paso $n)"; break; }
   "$PS" -NoProfile -ExecutionPolicy Bypass -File "$CAP" -Salida "E:\\Port Aliance\\capturas\\auto-$n.png" -Ancho 960 >/dev/null 2>&1
-  if [ "$((10#$n))" -le "$CON_TECLA" ]; then
-    xdotool windowactivate --sync "$WIN" 2>/dev/null; xdotool key --window "$WIN" "$TECLA"
+  # TECLA puede ser una secuencia separada por comas (una por paso; "-" = no pulsar nada).
+  if [[ "$TECLA" == *,* ]]; then
+    K=$(echo "$TECLA" | cut -d, -f"$((10#$n))")
+  elif [ "$((10#$n))" -le "$CON_TECLA" ]; then
+    K=$TECLA
+  else
+    K=-
+  fi
+  if [ -n "$K" ] && [ "$K" != "-" ]; then
+    xdotool windowactivate --sync "$WIN" 2>/dev/null; xdotool key --delay 120 --window "$WIN" $K
   fi
   echo "paso $n: $(grep -c . "$D/run.log") líneas de log, título: $(xdotool getwindowname "$WIN" 2>/dev/null)"
   sleep "$ESPERA"

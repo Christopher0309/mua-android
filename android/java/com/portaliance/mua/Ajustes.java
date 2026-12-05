@@ -1,0 +1,95 @@
+package com.portaliance.mua;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.List;
+
+/**
+ * Ajustes del port, guardados en el teléfono. Los gráficos y el rendimiento se pasan al juego como
+ * argumentos al arrancar (necesitan reiniciar); los de controles se aplican al momento.
+ */
+final class Ajustes {
+    // Opciones de cada ajuste: valor guardado y texto que ve el usuario.
+    static final String[][] FPS = {{"30", "30 (normal)"}, {"60", "60 (máximo)"}};
+    static final String[][] ASPECTO = {{"16:9", "16:9 (original)"}, {"21:9", "Pantalla completa"}};
+    static final String[][] ESCALADO = {{"nativa", "Nativa 720p"}, {"calidad", "Calidad"},
+            {"equilibrado", "Equilibrado"}, {"rendimiento", "Rendimiento"}};
+    static final String[][] ANISO = {{"0", "No"}, {"1", "2x"}, {"2", "4x"}, {"3", "8x"}, {"4", "16x"}};
+    static final String[][] CONTROLES = {{"auto", "Auto (ocultar con mando)"}, {"siempre", "Siempre"},
+            {"nunca", "Nunca"}};
+
+    private final SharedPreferences prefs;
+
+    Ajustes(Context context) {
+        prefs = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE);
+    }
+
+    String get(String key) {
+        return prefs.getString(key, defecto(key));
+    }
+
+    boolean on(String key) {
+        return prefs.getBoolean(key, defectoBool(key));
+    }
+
+    void set(String key, String value) { prefs.edit().putString(key, value).apply(); }
+
+    void set(String key, boolean value) { prefs.edit().putBoolean(key, value).apply(); }
+
+    private static String defecto(String key) {
+        switch (key) {
+            case "fps": return "30";
+            case "aspecto": return "16:9";
+            case "escalado": return "nativa";
+            case "aniso": return "2";
+            case "controles": return "auto";
+            default: return "";
+        }
+    }
+
+    private static boolean defectoBool(String key) {
+        switch (key) {
+            case "contador":
+            case "vsync":
+            case "shaders_async":
+            case "texto_hd":
+            case "vibracion":
+                return true;
+            default:
+                return false; // sostenido, log_detallado
+        }
+    }
+
+    /** Lo que guarda una "firma" de los ajustes que requieren reiniciar el juego. */
+    String firmaJuego() {
+        return get("fps") + get("aspecto") + get("escalado") + get("aniso") + on("contador") + on("vsync")
+                + on("shaders_async") + on("texto_hd") + on("log_detallado");
+    }
+
+    /** Argumentos del runtime (cvars) para estos ajustes. */
+    void agregarArgumentos(List<String> args) {
+        args.add("--mua_frame_rate=" + get("fps"));
+        args.add("--mua_show_frame_counter=" + on("contador"));
+        args.add("--mua_aspect_ratio=" + get("aspecto"));
+        String escalado = get("escalado");
+        if ("nativa".equals(escalado)) {
+            args.add("--mua_upscaler=off");
+        } else {
+            // AMD FSR 1: dibuja por debajo de 720p y reescala con nitidez (barato en GPU móvil).
+            args.add("--mua_upscaler=fsr");
+            args.add("--mua_upscale_quality=" + ("calidad".equals(escalado) ? "quality"
+                    : "equilibrado".equals(escalado) ? "balanced" : "performance"));
+        }
+        args.add("--anisotropic_override=" + get("aniso"));
+        args.add("--vsync=" + on("vsync"));
+        // No forzar FIFO: con FIFO, un cuadro de 17-19 ms espera al siguiente refresco y el gameplay en modo 60
+        // caía a 31 FPS. MAILBOX no bloquea; el tope de 60 lo pone el limitador del host (frame_limiter.h).
+        if (on("vsync")) {
+            args.add("--vulkan_allow_present_mode_immediate=false"); // sin cortes en la imagen
+        }
+        args.add("--async_shader_compilation=" + on("shaders_async"));
+        args.add("--mua_hd_text=" + on("texto_hd"));
+        args.add("--log_level=" + (on("log_detallado") ? "debug" : "info"));
+    }
+}

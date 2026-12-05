@@ -28,7 +28,7 @@ if [ ! -f "$NATIVE/build.ninja" ]; then
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_shared \
     -DCMAKE_BUILD_TYPE=Release -DREXSDK_DIR="$REXSDK" > "$BUILD/configure.log"
 fi
-cmake --build "$NATIVE" --target main main_hook hook_impl file_redirect_hook gsl_alloc_hook -- -j22 \
+cmake --build "$NATIVE" --target rexruntime rexgpu-xenos main main_hook hook_impl file_redirect_hook gsl_alloc_hook -- -j22 \
   > "$BUILD/native.log" 2>&1 || { grep -E "error|FAILED" "$BUILD/native.log" | head -30; exit 1; }
 
 for name in libmain.so librexruntime.so librexgpu-xenos.so libSDL3.so librex_android_gpu_driver.so \
@@ -44,7 +44,10 @@ echo "== java + empaquetado =="
 mkdir -p "$BUILD/classes" "$BUILD/dex" "$BUILD/gen" "$BUILD/assets"
 # Configuración de MUA (ajustes de compatibilidad del runtime); la app la copia a files/home.
 cp /root/mua/mua-recomp/config/marvel_ultimate_alliance.toml "$BUILD/assets/"
+# Recursos (ícono): android/res; se regeneran con android/logo/generar_logo.py.
+"$BT/aapt2" compile --dir "$SRC/android/res" -o "$BUILD/res.zip"
 "$BT/aapt2" link -o "$BUILD/base.apk" --manifest "$SRC/android/AndroidManifest.xml" -A "$BUILD/assets" \
+  -R "$BUILD/res.zip" --auto-add-overlay \
   -I "$JAR" --min-sdk-version 29 --target-sdk-version 36 --java "$BUILD/gen"
 SDL_JAVA=$REXSDK/thirdparty/sdl3/android-project/app/src/main/java
 javac --release 17 -nowarn -classpath "$JAR" -d "$BUILD/classes" \
