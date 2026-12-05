@@ -112,7 +112,33 @@ public class MuaActivity extends SDLActivity
         super.onResume();
         enPrimerPlano = true;
         actualizarPausa();
+        termico.removeCallbacks(medirTermico);
+        termico.post(medirTermico);
     }
+
+    // ---------------------------------------------------------------- temperatura (60 adaptable)
+
+    private static native void nativeSetThermal(int status, float headroom);
+
+    private final android.os.Handler termico = new android.os.Handler(android.os.Looper.getMainLooper());
+    /** Cada 2 s pasa al juego el estado térmico y el margen antes de que el sistema baje la velocidad. */
+    private final Runnable medirTermico = new Runnable() {
+        @Override
+        public void run() {
+            if (!enPrimerPlano) return;
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                int estado = pm.getCurrentThermalStatus();
+                float margen = Build.VERSION.SDK_INT >= 30 ? pm.getThermalHeadroom(10) : -1f;
+                try {
+                    nativeSetThermal(estado, Float.isNaN(margen) ? -1f : margen);
+                } catch (UnsatisfiedLinkError ignored) {
+                    // libmain.so todavía no está cargada.
+                }
+            }
+            termico.postDelayed(this, 2000);
+        }
+    };
 
     /** El juego se detiene (y su audio) fuera de pantalla, con el menú del port abierto o editando controles. */
     private void actualizarPausa() {
@@ -148,7 +174,7 @@ public class MuaActivity extends SDLActivity
         args.add("--no-vulkan_require_geometry_shader");
         args.add("--no-vulkan_require_fill_mode_non_solid");
         args.add("--log_flush_interval=1");
-        ajustes.agregarArgumentos(args);
+        ajustes.agregarArgumentos(args, new File(base, "home/idiomas"), new File(base, "cache"));
         Log.i(TAG, "Argumentos: " + args);
         return args.toArray(new String[0]);
     }
@@ -294,6 +320,34 @@ public class MuaActivity extends SDLActivity
                 out.write(buffer, 0, n);
             }
             Log.i(TAG, "Copiado " + name + " a " + target);
+        } catch (Exception e) {
+            Log.e(TAG, "No se pudo copiar " + name, e);
+        }
+    }
+
+    /** Copia un archivo de assets/ si falta o si su contenido cambió. */
+    private void copyAssetIfChanged(String name, File target) {
+        byte[] data;
+        try (InputStream in = getAssets().open(name)) {
+            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+            byte[] chunk = new byte[65536];
+            int n;
+            while ((n = in.read(chunk)) > 0) {
+                buffer.write(chunk, 0, n);
+            }
+            data = buffer.toByteArray();
+        } catch (Exception e) {
+            return; // este APK no trae ese archivo
+        }
+        try {
+            if (target.isFile() && target.length() == data.length
+                    && java.util.Arrays.equals(java.nio.file.Files.readAllBytes(target.toPath()), data)) {
+                return;
+            }
+            try (FileOutputStream out = new FileOutputStream(target)) {
+                out.write(data);
+            }
+            Log.i(TAG, "Actualizado " + name);
         } catch (Exception e) {
             Log.e(TAG, "No se pudo copiar " + name, e);
         }

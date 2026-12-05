@@ -44,6 +44,13 @@ void PauseWorker() {
 
 }  // namespace
 
+// Estado térmico del teléfono para el modo "60 adaptable" (MuaActivity.java lo manda cada 2 s).
+extern "C" JNIEXPORT void JNICALL Java_com_portaliance_mua_MuaActivity_nativeSetThermal(JNIEnv*, jclass,
+                                                                                        jint status,
+                                                                                        jfloat headroom) {
+  mua::SetDeviceThermal(status, headroom);
+}
+
 extern "C" JNIEXPORT void JNICALL Java_com_portaliance_mua_MuaActivity_nativeSetPaused(JNIEnv*, jclass,
                                                                                        jboolean paused) {
   static std::once_flag started;

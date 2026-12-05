@@ -72,7 +72,7 @@ set(MUA_HOST_SOURCES
     main.cpp achievements_overlay.cpp active_log.cpp crash_report.cpp diagnostics.cpp disc_identity.cpp
     dlss_support.cpp game_definition.cpp game_files.cpp game_install.cpp game_library.cpp game_profile.cpp
     graphics_adapters.cpp font_atlas_hd.cpp frame_counter.cpp frame_wait.cpp game_data.cpp guest_functions.cpp
-    hd_text.cpp hd_text_vfs.cpp igb_image.cpp imgui_gamepad.cpp input_summary.cpp launcher.cpp
+    hd_text.cpp hd_text_vfs.cpp language.cpp language_pack.cpp igb_image.cpp imgui_gamepad.cpp input_summary.cpp launcher.cpp
     launcher_achievements.cpp log_filter.cpp log_path.cpp modal_dialog.cpp platform.cpp port_version.cpp
     recomp_image.cpp session_log.cpp settings.cpp shader_storage_repair.cpp system_info.cpp update_config.cpp
     updater/github_release.cpp updater/json.cpp updater/sha256.cpp updater/third_party/miniz/miniz.c

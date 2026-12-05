@@ -69,8 +69,14 @@ final class PanelAjustes extends FrameLayout {
         scroll.addView(lista);
         tarjeta.addView(scroll, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
+        seccion(lista, "IDIOMA");
+        opciones(lista, "Textos del juego",
+                "Menús, misiones, diálogos y subtítulos. Las voces siguen en inglés. Español: la primera vez "
+                        + "se prepara en unos segundos.",
+                "idioma", Ajustes.IDIOMA);
+
         seccion(lista, "GRÁFICOS");
-        opciones(lista, "Límite de FPS", "30 es el ritmo original del juego; 60 es más fluido y gasta más batería.",
+        opciones(lista, "Límite de FPS", "30 es el ritmo original del juego; 60 es más fluido y gasta más batería. 60 adaptable baja a 30 mientras el teléfono está caliente y vuelve a 60 al enfriarse.",
                 "fps", Ajustes.FPS);
         interruptor(lista, "Contador de FPS", "Muestra los FPS y el tiempo por cuadro en una esquina.", "contador");
         opciones(lista, "Relación de aspecto", "Pantalla completa dibuja en 21:9 para llenar el teléfono sin barras.",

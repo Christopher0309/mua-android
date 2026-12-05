@@ -11,18 +11,23 @@ import java.util.List;
  */
 final class Ajustes {
     // Opciones de cada ajuste: valor guardado y texto que ve el usuario.
-    static final String[][] FPS = {{"30", "30 (normal)"}, {"60", "60 (máximo)"}};
+    static final String[][] FPS = {{"30", "30 (normal)"}, {"60a", "60 adaptable"}, {"60", "60 (máximo)"}};
     static final String[][] ASPECTO = {{"16:9", "16:9 (original)"}, {"21:9", "Pantalla completa"}};
     static final String[][] ESCALADO = {{"nativa", "Nativa 720p"}, {"calidad", "Calidad"},
             {"equilibrado", "Equilibrado"}, {"rendimiento", "Rendimiento"}};
     static final String[][] ANISO = {{"0", "No"}, {"1", "2x"}, {"2", "4x"}, {"3", "8x"}, {"4", "16x"}};
     static final String[][] CONTROLES = {{"auto", "Auto (ocultar con mando)"}, {"siempre", "Siempre"},
             {"nunca", "Nunca"}};
+    // Idiomas del juego: los dos que trae el disco de EE. UU.
+    static final String[][] IDIOMA = {{"eng", "English"}, {"ita", "Italiano"}};
 
     private final SharedPreferences prefs;
+    private final String idiomaSistema;
 
     Ajustes(Context context) {
         prefs = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE);
+        String lang = java.util.Locale.getDefault().getLanguage();
+        idiomaSistema = "it".equals(lang) ? "ita" : "eng";
     }
 
     String get(String key) {
@@ -37,8 +42,9 @@ final class Ajustes {
 
     void set(String key, boolean value) { prefs.edit().putBoolean(key, value).apply(); }
 
-    private static String defecto(String key) {
+    private String defecto(String key) {
         switch (key) {
+            case "idioma": return idiomaSistema;
             case "fps": return "30";
             case "aspecto": return "16:9";
             case "escalado": return "nativa";
@@ -63,13 +69,30 @@ final class Ajustes {
 
     /** Lo que guarda una "firma" de los ajustes que requieren reiniciar el juego. */
     String firmaJuego() {
-        return get("fps") + get("aspecto") + get("escalado") + get("aniso") + on("contador") + on("vsync")
+        return get("idioma") + get("fps") + get("aspecto") + get("escalado") + get("aniso") + on("contador") + on("vsync")
                 + on("shaders_async") + on("texto_hd") + on("log_detallado");
     }
 
-    /** Argumentos del runtime (cvars) para estos ajustes. */
-    void agregarArgumentos(List<String> args) {
-        args.add("--mua_frame_rate=" + get("fps"));
+    /**
+     * Argumentos del runtime (cvars) para estos ajustes. {@code tablas}: carpeta con las tablas de traducción;
+     * {@code cache}: carpeta donde el juego guarda el paquete de idioma que genera la primera vez.
+     */
+    void agregarArgumentos(List<String> args, java.io.File tablas, java.io.File cache) {
+        String idioma = get("idioma");
+        java.io.File tabla = new java.io.File(tablas, idioma + ".tsv");
+        boolean enDisco = "eng".equals(idioma) || "ita".equals(idioma);
+        if (!enDisco && !tabla.isFile()) {
+            idioma = "eng"; // sin tabla no hay textos: el juego se quedaría sin fuente para ese idioma
+        }
+        args.add("--mua_language=" + idioma);
+        if (!enDisco && tabla.isFile()) {
+            args.add("--mua_language_table=" + tabla.getAbsolutePath());
+            args.add("--mua_language_dir=" + new java.io.File(cache, "idioma/" + idioma).getAbsolutePath());
+        }
+        // "60a": 60 que baja solo a 30 con el teléfono caliente o perdiendo cuadros (frame_limiter.cpp).
+        boolean adaptable = "60a".equals(get("fps"));
+        args.add("--mua_frame_rate=" + (adaptable ? "60" : get("fps")));
+        args.add("--mua_adaptive_fps=" + adaptable);
         args.add("--mua_show_frame_counter=" + on("contador"));
         args.add("--mua_aspect_ratio=" + get("aspecto"));
         String escalado = get("escalado");
