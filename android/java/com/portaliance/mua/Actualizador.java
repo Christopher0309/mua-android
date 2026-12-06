@@ -23,15 +23,14 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Actualizaciones desde las versiones publicadas (Releases) del repositorio privado de GitHub. La app lee la última
- * versión con una llave de solo lectura que el usuario pega una vez en Ajustes, baja su APK y se la pasa al
- * instalador de Android, que pide confirmación. Solo se instala si el APK está firmado con la misma clave.
+ * Actualizaciones desde las versiones publicadas (Releases) del repositorio público de GitHub. El usuario solo toca
+ * «Buscar actualización»: si hay una versión nueva se baja y se instala. No se envía ningún dato del usuario ni del
+ * teléfono: solo se pide la última versión y su APK. Android solo la instala si está firmada con la misma clave.
  */
 final class Actualizador {
     static final String REPO = "Christopher0309/mua-android";
     private static final String TAG = "MUA";
     private static final String ACCION = "com.portaliance.mua.ACTUALIZACION_INSTALADA";
-    static final String LLAVE = "github_llave";
 
     interface Oyente { void cambio(); }
 
@@ -60,7 +59,6 @@ final class Actualizador {
 
     void setOyente(Oyente o) { oyente = o; }
 
-    boolean tieneLlave() { return !ajustes.get(LLAVE).trim().isEmpty(); }
 
     boolean hayNueva() { return disponible != null && assetId != 0 && esMayor(disponible, instalada); }
 
@@ -74,10 +72,6 @@ final class Actualizador {
 
     /** Pregunta a GitHub por la última versión. {@code alTerminar} corre en el hilo de la interfaz. */
     void buscar(Runnable alTerminar) {
-        if (!tieneLlave()) {
-            avisar("Falta la llave de GitHub (botón «Llave de GitHub»).", false);
-            return;
-        }
         if (trabajando) return;
         avisar("Buscando…", true);
         new Thread(() -> {
@@ -111,8 +105,8 @@ final class Actualizador {
                     avisar("Tienes la última versión.", false);
                 }
             } catch (CodigoHttp e) {
-                avisar(e.codigo == 401 ? "La llave de GitHub no es válida o caducó."
-                        : e.codigo == 404 ? "No hay versiones publicadas, o la llave no tiene acceso al repositorio."
+                avisar(e.codigo == 404 ? "Todavía no hay versiones publicadas."
+                        : e.codigo == 403 || e.codigo == 429 ? "GitHub limita las consultas: prueba en un rato."
                         : "GitHub respondió " + e.codigo + ".", false);
             } catch (Exception e) {
                 Log.w(TAG, "Buscar actualización", e);
@@ -122,11 +116,16 @@ final class Actualizador {
         }, "buscar-actualizacion").start();
     }
 
+    /** El botón único: busca y, si hay una versión nueva, la baja e instala. */
+    void buscarEInstalar() {
+        buscar(() -> { if (hayNueva()) actualizar(); });
+    }
+
     /** Baja el APK de la última versión y abre la confirmación del instalador de Android. */
     void actualizar() {
         if (!hayNueva() || trabajando) return;
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
-            avisar("Permite «Instalar apps desconocidas» para MUA Android y vuelve a tocar Actualizar.", false);
+            avisar("Activa «Permitir de esta fuente» y vuelve a tocar «Buscar actualización».", false);
             activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + activity.getPackageName())));
             return;
@@ -140,6 +139,11 @@ final class Actualizador {
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(activity.getPackageName());
                 if (tamano > 0) params.setSize(tamano);
+                if (Build.VERSION.SDK_INT >= 31) {
+                    // Sin ventana de confirmación si esta app fue la que instaló la versión actual; si no (la primera
+                    // vez, instalada por cable), Android la pide igual.
+                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                }
                 sesionId = instalador.createSession(params);
                 try (PackageInstaller.Session sesion = instalador.openSession(sesionId)) {
                     HttpURLConnection c = api("/releases/assets/" + assetId, "application/octet-stream");
@@ -164,7 +168,7 @@ final class Actualizador {
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT
                             | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     PendingIntent pi = PendingIntent.getBroadcast(activity, sesionId, i, flags);
-                    avisar("Instalando… (confirma en la ventana de Android)", true);
+                    avisar("Instalando… el juego se cerrará y quedará actualizado.", true);
                     sesion.commit(pi.getIntentSender());
                 }
             } catch (Exception e) {
@@ -221,8 +225,8 @@ final class Actualizador {
     }
 
     /**
-     * Una petición a la API del repositorio. Las descargas redirigen a otro servidor con un enlace firmado: se sigue
-     * a mano y sin la llave, que solo es para GitHub.
+     * Una petición a la API pública del repositorio. Las descargas redirigen a otro servidor (enlace firmado de
+     * GitHub): se sigue a mano para comprobar la respuesta.
      */
     private HttpURLConnection api(String ruta, String accept) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com/repos/" + REPO + ruta)
@@ -231,7 +235,6 @@ final class Actualizador {
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         c.setRequestProperty("Accept", accept);
-        c.setRequestProperty("Authorization", "Bearer " + ajustes.get(LLAVE).trim());
         c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
         c.setRequestProperty("User-Agent", "MUA-Android-Actualizador");
         int code = c.getResponseCode();

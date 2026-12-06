@@ -188,64 +188,25 @@ final class PanelAjustes extends FrameLayout {
         LinearLayout fila = new LinearLayout(getContext());
         fila.setGravity(Gravity.CENTER);
         fila.setPadding(0, px(6), 0, px(4));
-        TextView buscar = boton("Buscar actualización", false, v -> act.buscar(null));
-        TextView actualizar = boton("Actualizar", true, v -> act.actualizar());
-        TextView llave = boton("Llave de GitHub", false, v -> pedirLlave(act));
+        TextView buscar = boton("Buscar actualización", true, v -> act.buscarEInstalar());
         fila.addView(buscar);
-        fila.addView(actualizar);
-        fila.addView(llave);
         lista.addView(fila);
         Runnable refresco = () -> {
             versiones.setText("Instalada: " + act.instalada + "   ·   Disponible: "
                     + (act.disponible == null ? "—" : act.disponible));
-            String m = act.mensaje;
-            if (m.isEmpty()) {
-                m = act.tieneLlave() ? "Toca «Buscar actualización» para ver si hay una versión nueva."
-                        : "Para recibir actualizaciones, pega primero la llave de GitHub (solo lectura).";
-            }
-            estado.setText(m);
+            estado.setText(act.mensaje.isEmpty()
+                    ? "Toca el botón: si hay una versión nueva se descarga e instala sola (guarda la partida antes)."
+                    : act.mensaje);
             estado.setTextColor(act.hayNueva() ? GOLD : TENUE);
             boolean verNotas = act.hayNueva() && !act.notas.isEmpty();
             notas.setText(verNotas ? "Novedades: " + act.notas : "");
             notas.setVisibility(verNotas ? VISIBLE : GONE);
-            actualizar.setVisibility(act.hayNueva() ? VISIBLE : GONE);
             buscar.setEnabled(!act.trabajando);
-            actualizar.setEnabled(!act.trabajando);
             buscar.setAlpha(act.trabajando ? 0.5f : 1f);
-            actualizar.setAlpha(act.trabajando ? 0.5f : 1f);
-            llave.setText(act.tieneLlave() ? "Cambiar llave" : "Llave de GitHub");
         };
         refresco.run();
         refrescos.add(refresco);
         act.setOyente(() -> { for (Runnable r : refrescos) r.run(); });
-    }
-
-    private void pedirLlave(Actualizador act) {
-        android.widget.EditText campo = new android.widget.EditText(getContext());
-        campo.setHint("github_pat_…");
-        campo.setSingleLine(true);
-        campo.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        new android.app.AlertDialog.Builder(getContext())
-                .setTitle("Llave de GitHub")
-                .setMessage("En GitHub: Settings › Developer settings › Fine-grained tokens › Generate new token. "
-                        + "Repository access: solo «" + Actualizador.REPO.substring(Actualizador.REPO.indexOf('/') + 1)
-                        + "». Permissions › Contents: Read-only. Copia la llave y pégala aquí; solo se guarda en "
-                        + "este teléfono.")
-                .setView(campo)
-                .setPositiveButton("Guardar y buscar", (d, w) -> {
-                    String s = campo.getText().toString().trim();
-                    if (s.isEmpty()) return;
-                    ajustes.set(Actualizador.LLAVE, s);
-                    act.buscar(null);
-                })
-                .setNeutralButton("Borrar llave", (d, w) -> {
-                    ajustes.set(Actualizador.LLAVE, "");
-                    act.mensaje = "";
-                    for (Runnable r : refrescos) r.run();
-                })
-                .setNegativeButton("Cancelar", null)
-                .show();
     }
 
     private void seccion(LinearLayout lista, String nombre) {

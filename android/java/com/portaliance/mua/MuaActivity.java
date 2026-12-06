@@ -282,14 +282,13 @@ public class MuaActivity extends SDLActivity
         return actualizador;
     }
 
-    /** Al abrir el juego, si hay llave, pregunta en segundo plano y avisa solo si hay una versión nueva. */
+    /** Al abrir el juego pregunta en segundo plano y avisa solo si hay una versión nueva. */
     private void buscarActualizacionAlAbrir() {
         Actualizador act = actualizador();
-        if (!act.tieneLlave()) return;
         act.buscar(() -> {
             if (act.hayNueva()) {
                 android.widget.Toast.makeText(this, "Hay una actualización de MUA Android (" + act.disponible
-                        + "). Abre el menú (Atrás) › Actualizaciones.", android.widget.Toast.LENGTH_LONG).show();
+                        + "). Menú (Atrás) › Ajustes › Buscar actualización.", android.widget.Toast.LENGTH_LONG).show();
             }
         });
     }
