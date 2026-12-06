@@ -64,7 +64,6 @@ final class Ajustes {
             case "shaders_async":
             case "texto_hd":
             case "vibracion":
-            case "salida_720":
                 return true;
             default:
                 return false; // sostenido, log_detallado
@@ -73,8 +72,7 @@ final class Ajustes {
 
     /** Lo que guarda una "firma" de los ajustes que requieren reiniciar el juego. */
     String firmaJuego() {
-        return get("idioma") + get("fps") + get("aspecto") + get("escalado") + get("aniso") + on("salida_720")
-                + on("contador") + on("vsync")
+        return get("idioma") + get("fps") + get("aspecto") + get("escalado") + get("aniso") + on("contador") + on("vsync")
                 + on("shaders_async") + on("texto_hd") + on("log_detallado");
     }
 

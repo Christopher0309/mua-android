@@ -76,7 +76,6 @@ public class MuaActivity extends SDLActivity
         }
         aplicarRendimiento();
         pedirFrecuencia();
-        ajustarSalida();
         buscarActualizacionAlAbrir();
 
         if (mLayout != null) {
@@ -441,21 +440,6 @@ public class MuaActivity extends SDLActivity
         }
         if (!encontrado) lp.preferredRefreshRate = 60f;
         getWindow().setAttributes(lp);
-    }
-
-    /**
-     * Con FSR, la imagen final se hace de 720 de alto en vez de la resolución completa de la pantalla, y la amplía el
-     * hardware de composición del teléfono, que no gasta GPU. FSR trabaja así sobre menos de la mitad de píxeles.
-     */
-    private void ajustarSalida() {
-        if (mSurface == null || !ajustes.on("salida_720") || "nativa".equals(ajustes.escaladoEfectivo())) return;
-        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
-        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
-        int largo = Math.max(dm.widthPixels, dm.heightPixels), corto = Math.min(dm.widthPixels, dm.heightPixels);
-        if (corto <= 720) return;
-        int ancho = Math.round(largo * 720f / corto) & ~1;
-        mSurface.getHolder().setFixedSize(ancho, 720);
-        Log.i(TAG, "Imagen final " + ancho + "x720 (la pantalla es " + largo + "x" + corto + ")");
     }
 
     private void aplicarRendimiento() {

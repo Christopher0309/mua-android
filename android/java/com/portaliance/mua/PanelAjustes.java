@@ -102,9 +102,6 @@ final class PanelAjustes extends FrameLayout {
         interruptor(lista, "Compilar shaders en segundo plano",
                 "Evita tirones la primera vez que aparece un efecto (puede faltar algo un instante).",
                 "shaders_async");
-        interruptor(lista, "Imagen final a 720p",
-                "Menos trabajo para la GPU y menos calor: la pantalla del teléfono amplía la imagen sin gastar. "
-                        + "Desactívalo solo si notas la imagen menos nítida.", "salida_720");
         interruptor(lista, "Rendimiento sostenido",
                 "Pide al sistema velocidades estables para partidas largas (algo menos de pico, menos calor).",
                 "sostenido");
