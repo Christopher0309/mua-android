@@ -1,0 +1,313 @@
+From bce822a54b101c729315cabf870c2f6e78615355 Mon Sep 17 00:00:00 2001
+From: Port Aliance <port@localhost>
+Date: Sat, 5 Dec 2026 17:16:32 -0400
+Subject: [PATCH 6/8] Android: Performance Hint (ADPF) del hilo principal y GPU
+ Commands, y linea Device: con temperatura, GPU y trabajo por cuadro
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/android_perf.cpp  | 218 ++++++++++++++++++++++++++++++++++++++++++
+ src/android_perf.h    |  20 ++++
+ src/frame_limiter.cpp |  14 +++
+ 3 files changed, 252 insertions(+)
+ create mode 100644 src/android_perf.cpp
+ create mode 100644 src/android_perf.h
+
+diff --git a/src/android_perf.cpp b/src/android_perf.cpp
+new file mode 100644
+index 0000000..6663663
+--- /dev/null
++++ b/src/android_perf.cpp
+@@ -0,0 +1,218 @@
++#include "android_perf.h"
++
++#if defined(__ANDROID__)
++
++#include <dirent.h>
++#include <dlfcn.h>
++#include <unistd.h>
++
++#include <algorithm>
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <vector>
++
++#include <fmt/format.h>
++
++#include <rex/logging.h>
++
++namespace mua {
++namespace {
++
++// android/performance_hint.h is API 33; the app starts on API 29, so the functions are looked up at run time.
++struct HintApi {
++  void* (*get_manager)() = nullptr;
++  void* (*create_session)(void*, const int32_t*, size_t, int64_t) = nullptr;
++  int (*update_target)(void*, int64_t) = nullptr;
++  int (*report_actual)(void*, int64_t) = nullptr;
++};
++
++constexpr int kStartFrame = 120;  // by then the GPU command thread exists
++constexpr auto kLogWindow = std::chrono::seconds(10);
++constexpr auto kGpuSampleEvery = std::chrono::seconds(1);
++
++// Only the frame pacing thread touches this state.
++struct PerfState {
++  uint64_t frames = 0;
++  bool hint_tried = false;
++  HintApi api;
++  void* session = nullptr;
++  int session_threads = 0;
++  int64_t target_ns = 0;
++
++  bool skip_next = true;
++  std::chrono::steady_clock::time_point window_start{};
++  std::chrono::steady_clock::time_point last_gpu_sample{};
++  int64_t work_sum_ns = 0;
++  int64_t work_max_ns = 0;
++  int work_frames = 0;
++  int over_budget = 0;
++  int gpu_sum = 0;
++  int gpu_max = 0;
++  int gpu_samples = 0;
++};
++PerfState g_perf;
++
++// A small integer from a sysfs file ("57 %" or "376"), or -1.
++int ReadIntFile(const char* path) {
++  FILE* f = std::fopen(path, "re");
++  if (!f) {
++    return -1;
++  }
++  char buf[32] = {};
++  const size_t n = std::fread(buf, 1, sizeof(buf) - 1, f);
++  std::fclose(f);
++  if (n == 0) {
++    return -1;
++  }
++  char* end = nullptr;
++  const long v = std::strtol(buf, &end, 10);
++  return end == buf ? -1 : int(v);
++}
++
++// The thread ids of this process whose name is `name` (names are cut to 15 characters).
++std::vector<int32_t> ThreadsNamed(const char* name) {
++  std::vector<int32_t> tids;
++  DIR* dir = opendir("/proc/self/task");
++  if (!dir) {
++    return tids;
++  }
++  while (dirent* e = readdir(dir)) {
++    if (e->d_name[0] < '0' || e->d_name[0] > '9') {
++      continue;
++    }
++    char path[64];
++    std::snprintf(path, sizeof(path), "/proc/self/task/%s/comm", e->d_name);
++    FILE* f = std::fopen(path, "re");
++    if (!f) {
++      continue;
++    }
++    char comm[32] = {};
++    if (std::fgets(comm, sizeof(comm), f)) {
++      comm[std::strcspn(comm, "\n")] = 0;
++      if (std::strncmp(comm, name, 15) == 0) {
++        tids.push_back(int32_t(std::atoi(e->d_name)));
++      }
++    }
++    std::fclose(f);
++  }
++  closedir(dir);
++  return tids;
++}
++
++void StartHintSession(int64_t target_ns) {
++  PerfState& p = g_perf;
++  p.hint_tried = true;
++  void* lib = dlopen("libandroid.so", RTLD_NOW | RTLD_LOCAL);
++  if (!lib) {
++    REXLOG_INFO("Perf hint: libandroid.so not available");
++    return;
++  }
++  p.api.get_manager = reinterpret_cast<void* (*)()>(dlsym(lib, "APerformanceHint_getManager"));
++  p.api.create_session = reinterpret_cast<void* (*)(void*, const int32_t*, size_t, int64_t)>(
++      dlsym(lib, "APerformanceHint_createSession"));
++  p.api.update_target = reinterpret_cast<int (*)(void*, int64_t)>(dlsym(lib, "APerformanceHint_updateTargetWorkDuration"));
++  p.api.report_actual = reinterpret_cast<int (*)(void*, int64_t)>(dlsym(lib, "APerformanceHint_reportActualWorkDuration"));
++  if (!p.api.get_manager || !p.api.create_session || !p.api.update_target || !p.api.report_actual) {
++    REXLOG_INFO("Perf hint: not offered by this Android version");
++    return;
++  }
++  void* manager = p.api.get_manager();
++  if (!manager) {
++    REXLOG_INFO("Perf hint: no manager on this device");
++    return;
++  }
++  std::vector<int32_t> tids{int32_t(gettid())};
++  for (int32_t tid : ThreadsNamed("GPU Commands")) {
++    tids.push_back(tid);
++  }
++  p.session = p.api.create_session(manager, tids.data(), tids.size(), target_ns);
++  if (!p.session) {
++    REXLOG_WARN("Perf hint: the system refused the session ({} threads)", tids.size());
++    return;
++  }
++  p.session_threads = int(tids.size());
++  p.target_ns = target_ns;
++  REXLOG_INFO("Perf hint: on, {} thread(s) (main {}{}), target {:.2f} ms", tids.size(), tids[0],
++              tids.size() > 1 ? ", GPU Commands" : ", GPU Commands not found", target_ns / 1e6);
++}
++
++void LogDevice(int thermal_status, float thermal_headroom, int rate) {
++  PerfState& p = g_perf;
++  const int battery = ReadIntFile("/sys/class/power_supply/battery/temp");  // tenths of a degree
++  const double avg_ms = p.work_frames ? p.work_sum_ns / 1e6 / p.work_frames : 0.0;
++  REXLOG_INFO(
++      "Device: thermal status={} headroom={:.2f} | battery {} | GPU busy avg {}% max {}% | main thread work "
++      "avg {:.1f} ms max {:.1f} ms, {} of {} frame(s) over {:.1f} ms | perf hint {}",
++      thermal_status, thermal_headroom,
++      battery >= 0 ? fmt::format("{:.1f} C", battery / 10.0) : std::string("unknown"),
++      p.gpu_samples ? p.gpu_sum / p.gpu_samples : -1, p.gpu_samples ? p.gpu_max : -1, avg_ms, p.work_max_ns / 1e6,
++      p.over_budget, p.work_frames, 1000.0 / std::max(rate, 1),
++      p.session ? fmt::format("on ({} threads)", p.session_threads) : std::string("off"));
++  p.work_sum_ns = p.work_max_ns = 0;
++  p.work_frames = p.over_budget = 0;
++  p.gpu_sum = p.gpu_max = p.gpu_samples = 0;
++}
++
++}  // namespace
++
++void PerfPaused() {
++  g_perf.skip_next = true;
++}
++
++void PerfFrame(int64_t work_ns, int rate, int thermal_status, float thermal_headroom) {
++  PerfState& p = g_perf;
++  const auto now = std::chrono::steady_clock::now();
++  const int64_t target_ns = 1000000000LL / std::max(rate, 1);
++  ++p.frames;
++  if (!p.hint_tried && p.frames >= kStartFrame) {
++    StartHintSession(target_ns);
++  }
++  if (p.window_start == std::chrono::steady_clock::time_point{}) {
++    p.window_start = p.last_gpu_sample = now;
++  }
++  if (p.skip_next) {
++    p.skip_next = false;
++  } else if (work_ns > 0) {
++    if (p.session) {
++      if (target_ns != p.target_ns) {
++        p.api.update_target(p.session, target_ns);
++        p.target_ns = target_ns;
++      }
++      // A loading frame of several seconds would only teach the system the wrong thing.
++      p.api.report_actual(p.session, std::min<int64_t>(work_ns, 4 * target_ns));
++    }
++    p.work_sum_ns += work_ns;
++    p.work_max_ns = std::max(p.work_max_ns, work_ns);
++    ++p.work_frames;
++    if (work_ns > target_ns) {
++      ++p.over_budget;
++    }
++  }
++  if (now - p.last_gpu_sample >= kGpuSampleEvery) {
++    p.last_gpu_sample = now;
++    const int busy = ReadIntFile("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage");
++    if (busy >= 0) {
++      p.gpu_sum += busy;
++      p.gpu_max = std::max(p.gpu_max, busy);
++      ++p.gpu_samples;
++    }
++  }
++  if (now - p.window_start >= kLogWindow) {
++    p.window_start = now;
++    LogDevice(thermal_status, thermal_headroom, rate);
++  }
++}
++
++}  // namespace mua
++
++#else
++
++namespace mua {
++void PerfFrame(int64_t, int, int, float) {}
++void PerfPaused() {}
++}  // namespace mua
++
++#endif
+diff --git a/src/android_perf.h b/src/android_perf.h
+new file mode 100644
+index 0000000..2e9e298
+--- /dev/null
++++ b/src/android_perf.h
+@@ -0,0 +1,20 @@
++#pragma once
++
++#include <cstdint>
++
++namespace mua {
++
++// Android, once per guest frame from the frame pacing (PaceGuestFrame):
++// - Performance Hint (ADPF, Android 13+): tells the system how long the main game thread and the GPU command thread
++//   took for the frame against the target (1 s / rate), so it raises the CPU clocks just enough to hold the rate
++//   instead of guessing; with headroom it lowers them, which saves heat.
++// - Every 10 s a "Device:" log line: thermal status, battery temperature, GPU busy and the main thread's work per frame,
++//   so a test log shows why the frame rate fell.
++// work_ns: time the main thread spent on this frame (from the end of the previous wait to now).
++// Elsewhere it does nothing.
++void PerfFrame(int64_t work_ns, int rate, int thermal_status, float thermal_headroom);
++
++// After a pause (app in the background, port menu): the next frame's time is not a work time.
++void PerfPaused();
++
++}  // namespace mua
+diff --git a/src/frame_limiter.cpp b/src/frame_limiter.cpp
+index c4c8566..5b49fa8 100644
+--- a/src/frame_limiter.cpp
++++ b/src/frame_limiter.cpp
+@@ -1,5 +1,7 @@
+ #include "frame_limiter.h"
+ 
++#include "android_perf.h"
++
+ #include <atomic>
+ #include <chrono>
+ #include <cstdint>
+@@ -151,6 +153,9 @@ void SetHostPaused(bool paused) {
+   }
+ }
+ 
++// End of the previous frame's wait: from there to the next PaceGuestFrame is the main thread's work for a frame.
++LimiterClock::time_point g_frame_end{};
++
+ void PaceGuestFrame() {
+   if (g_host_paused.load(std::memory_order_acquire)) {
+     while (g_host_paused.load(std::memory_order_acquire)) {
+@@ -158,6 +163,14 @@ void PaceGuestFrame() {
+     }
+     std::lock_guard lock(g_limiter_mutex);
+     g_limiter = FrameLimiter{};  // the paused time is never caught up
++    PerfPaused();
++  }
++  {
++    const auto start = LimiterClock::now();
++    const int64_t work_ns = g_frame_end == LimiterClock::time_point{}
++                                ? 0
++                                : std::chrono::duration_cast<std::chrono::nanoseconds>(start - g_frame_end).count();
++    PerfFrame(work_ns, EffectiveFrameRate(), g_thermal_status.load(), g_thermal_headroom.load());
+   }
+   std::optional<LimiterClock::time_point> deadline;
+   {
+@@ -171,6 +184,7 @@ void PaceGuestFrame() {
+     WaitUntil(*deadline);
+     AddGuestFrameTime(GuestFrameTime::kLimiterWait, LimiterClock::now() - wait_start);
+   }
++  g_frame_end = LimiterClock::now();
+ }
+ 
+ uint32_t PresentArgument(uint32_t argument) {
+-- 
+2.43.0
+

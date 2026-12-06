@@ -1,0 +1,31 @@
+From 940a4a61f35b997c4a95b89c4508120002af4508 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sat, 5 Dec 2026 13:10:10 -0400
+Subject: [PATCH 3/8] Android: espera por shaders de 2-4 ms para no perder el
+ refresco de pantalla
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/frame_limiter.h | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/frame_limiter.h b/src/frame_limiter.h
+index 887d9f2..f406761 100644
+--- a/src/frame_limiter.h
++++ b/src/frame_limiter.h
+@@ -86,6 +86,12 @@ inline int ProjectLimiterRate(int fps, const FramePolicy& policy = kMua1FramePol
+ // Half a frame at the cap, from 16 ms at 30 FPS down to 4 ms: the wait for pipelines prepared in the background
+ // has to fit in the frame's spare time (king-kong-recompiled 8702562).
+ inline int ShaderWaitMsFor(int fps) {
++#if defined(__ANDROID__)
++  // A phone GPU uses most of the frame already: waiting 8 ms for a new pipeline makes that frame miss the
++  // display refresh and the game drops to 30 for a moment. Wait only a little and draw without the object
++  // for a frame or two instead; the pipelines are kept on disk, so this happens once per new effect.
++  return fps > 0 ? std::clamp(125 / fps, 2, 4) : 2;
++#endif
+   return fps > 0 ? std::clamp(500 / fps, 4, 16) : 4;
+ }
+ 
+-- 
+2.43.0
+
