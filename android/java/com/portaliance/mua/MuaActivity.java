@@ -54,6 +54,7 @@ public class MuaActivity extends SDLActivity
         File home = mkdirs(new File(base, "home"));
         copyAssetIfMissing("marvel_ultimate_alliance.toml", new File(home, "marvel_ultimate_alliance.toml"));
         mkdirs(new File(base, "game"));
+        ajustes.prepararAlchemyIni(new File(base, "game/mua1"));
         mkdirs(new File(base, "user_data"));
         mkdirs(new File(base, "cache"));
         try {

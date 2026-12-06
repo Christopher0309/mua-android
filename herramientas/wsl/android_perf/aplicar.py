@@ -11,7 +11,7 @@ ANDROID_CMAKE = sys.argv[2]
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(MUA, "src")
 
-for f in ("android_perf.h", "android_perf.cpp", "guest_limiter_sleep.cpp"):
+for f in ("android_perf.h", "android_perf.cpp", "guest_limiter_sleep.cpp", "guest_shadows.cpp"):
     shutil.copyfile(os.path.join(AQUI, f), os.path.join(SRC, f))
     print("copiado:", f)
 
@@ -80,3 +80,9 @@ cambiar(os.path.join(MUA, "CMakeLists.txt"), "    src/android_perf.cpp\n",
         "    src/android_perf.cpp\n    src/guest_limiter_sleep.cpp\n", "src/guest_limiter_sleep.cpp")
 cambiar(ANDROID_CMAKE, "android_perf.cpp frame_pacing.cpp", "android_perf.cpp guest_limiter_sleep.cpp frame_pacing.cpp",
         "guest_limiter_sleep.cpp")
+
+# Calidad de sombras: limita las luces que proyectan sombra (guest_shadows.cpp).
+cambiar(os.path.join(MUA, "CMakeLists.txt"), "    src/guest_limiter_sleep.cpp\n",
+        "    src/guest_limiter_sleep.cpp\n    src/guest_shadows.cpp\n", "src/guest_shadows.cpp")
+cambiar(ANDROID_CMAKE, "guest_limiter_sleep.cpp frame_pacing.cpp", "guest_limiter_sleep.cpp guest_shadows.cpp frame_pacing.cpp",
+        "guest_shadows.cpp")

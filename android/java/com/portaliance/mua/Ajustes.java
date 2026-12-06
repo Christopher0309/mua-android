@@ -16,6 +16,10 @@ final class Ajustes {
     static final String[][] ASPECTO = {{"16:9", "16:9 (original)"}, {"21:9", "Pantalla completa"}};
     static final String[][] ESCALADO = {{"nativa", "Nativa 720p"}, {"calidad", "Calidad"},
             {"equilibrado", "Equilibrado"}, {"rendimiento", "Rendimiento"}};
+    static final String[][] ANTIALIAS = {{"2x", "2x (original)"}, {"no", "No"}};
+    static final String[][] TEXTURAS = {{"alta", "Altas (original)"}, {"media", "Medias"}, {"baja", "Bajas"}};
+    static final String[][] SOMBRAS = {{"todas", "Todas (original)"}, {"una", "Solo la principal"},
+            {"no", "No"}};
     static final String[][] ANISO = {{"0", "No"}, {"1", "2x"}, {"2", "4x"}, {"3", "8x"}, {"4", "16x"}};
     static final String[][] CONTROLES = {{"auto", "Auto (ocultar con mando)"}, {"siempre", "Siempre"},
             {"nunca", "Nunca"}};
@@ -51,6 +55,9 @@ final class Ajustes {
             case "aspecto": return "16:9";
             case "escalado": return "nativa";
             case "aniso": return "2";
+            case "antialias": return "2x";
+            case "texturas": return "alta";
+            case "sombras": return "todas";
             case "controles": return "auto";
             case "truco_creditos": return "0";
             default: return "";
@@ -72,7 +79,7 @@ final class Ajustes {
 
     /** Lo que guarda una "firma" de los ajustes que requieren reiniciar el juego. */
     String firmaJuego() {
-        return get("idioma") + get("fps") + get("aspecto") + get("escalado") + get("aniso") + on("contador") + on("vsync")
+        return get("idioma") + get("fps") + get("aspecto") + get("escalado") + get("aniso") + get("antialias") + get("texturas") + get("sombras") + on("contador") + on("vsync")
                 + on("shaders_async") + on("texto_hd") + on("log_detallado");
     }
 
@@ -111,6 +118,9 @@ final class Ajustes {
                     : "equilibrado".equals(escalado) ? "balanced" : "performance"));
         }
         args.add("--anisotropic_override=" + get("aniso"));
+        // Luces que proyectan sombra (guest_shadows.cpp): el juego dibuja un mapa de sombras por cada una.
+        String sombras = get("sombras");
+        args.add("--mua_shadow_lights=" + ("no".equals(sombras) ? "0" : "una".equals(sombras) ? "1" : "-1"));
         args.add("--vsync=" + on("vsync"));
         // No forzar FIFO: con FIFO, un cuadro de 17-19 ms espera al siguiente refresco y el gameplay en modo 60
         // caía a 31 FPS. MAILBOX no bloquea; el tope de 60 lo pone el limitador del host (frame_limiter.h).
@@ -120,6 +130,52 @@ final class Ajustes {
         args.add("--async_shader_compilation=" + on("shaders_async"));
         args.add("--mua_hd_text=" + on("texto_hd"));
         args.add("--log_level=" + (on("log_detallado") ? "debug" : "info"));
+    }
+
+    /**
+     * alchemy.ini (ajustes gráficos del motor del juego, sección [GFX]) según el antialiasing y las texturas elegidos.
+     * Se escribe en la copia del juego de la app antes de arrancar; el original queda en alchemy.ini.original.
+     *   multiSampleType: 1 = 2x MSAA (lo que trae el juego), 0 = sin antialiasing.
+     *   textureReductionFactor / prefer16BitTextures: texturas a menor tamaño y de 16 bits.
+     */
+    void prepararAlchemyIni(java.io.File juego) {
+        java.io.File ini = new java.io.File(juego, "alchemy.ini");
+        java.io.File original = new java.io.File(juego, "alchemy.ini.original");
+        try {
+            if (!original.isFile()) {
+                if (!ini.isFile()) return;
+                java.nio.file.Files.copy(ini.toPath(), original.toPath());
+            }
+            String texto = new String(java.nio.file.Files.readAllBytes(original.toPath()),
+                    java.nio.charset.StandardCharsets.ISO_8859_1);
+            String texturas = get("texturas");
+            StringBuilder gfx = new StringBuilder("[GFX]\r\n");
+            gfx.append("multiSampleType = ").append("no".equals(get("antialias")) ? "0" : "1").append("\r\n");
+            if (!"alta".equals(texturas)) {
+                gfx.append("textureReductionFactor = ").append("baja".equals(texturas) ? "2" : "1").append("\r\n");
+            }
+            if ("baja".equals(texturas)) gfx.append("prefer16BitTextures = true\r\n");
+            StringBuilder salida = new StringBuilder();
+            boolean enGfx = false;
+            for (String linea : texto.split("\r?\n", -1)) {
+                String t = linea.trim();
+                if (t.startsWith("[")) {
+                    enGfx = t.equalsIgnoreCase("[GFX]");
+                    salida.append(enGfx ? gfx : linea + "\r\n");
+                    continue;
+                }
+                String clave = t.contains("=") ? t.substring(0, t.indexOf('=')).trim().toLowerCase(java.util.Locale.ROOT)
+                        : "";
+                if (enGfx && (clave.equals("multisampletype") || clave.equals("texturereductionfactor")
+                        || clave.equals("prefer16bittextures"))) {
+                    continue;
+                }
+                if (!linea.isEmpty()) salida.append(linea).append("\r\n");
+            }
+            java.nio.file.Files.write(ini.toPath(), salida.toString().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+        } catch (java.io.IOException e) {
+            android.util.Log.w("MUA", "alchemy.ini", e);
+        }
     }
 
     /**

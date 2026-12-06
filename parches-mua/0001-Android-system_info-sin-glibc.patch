@@ -1,7 +1,7 @@
 From 3dcdef7389d42309dd53824017c4207704e81bf8 Mon Sep 17 00:00:00 2001
 From: Christopher0309 <81653917+Christopher0309@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 11:37:58 -0400
-Subject: [PATCH 1/9] Android: system_info sin glibc
+Subject: [PATCH 01/10] Android: system_info sin glibc
 
 ---
  src/system_info.cpp | 9 +++++++++

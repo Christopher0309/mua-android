@@ -94,6 +94,15 @@ final class PanelAjustes extends FrameLayout {
                 Ajustes.ESCALADO);
         opciones(lista, "Filtro de texturas", "Nitidez de las texturas en ángulo (anisotrópico).", "aniso",
                 Ajustes.ANISO);
+        opciones(lista, "Antialiasing del juego",
+                "Suaviza los bordes. Quitarlo ahorra bastante trabajo a la GPU y calienta menos.", "antialias",
+                Ajustes.ANTIALIAS);
+        opciones(lista, "Calidad de texturas",
+                "Medias y Bajas usan texturas más pequeñas: menos memoria y menos calor, la imagen se ve más suave.",
+                "texturas", Ajustes.TEXTURAS);
+        opciones(lista, "Sombras",
+                "Cada luz con sombra dibuja la escena otra vez. «Solo la principal» o «No» calientan menos el teléfono.",
+                "sombras", Ajustes.SOMBRAS);
         interruptor(lista, "Sincronización vertical", "Evita cortes en la imagen.", "vsync");
         interruptor(lista, "Texto y botones en HD", "Reconstruye textos e iconos del juego en alta resolución.",
                 "texto_hd");

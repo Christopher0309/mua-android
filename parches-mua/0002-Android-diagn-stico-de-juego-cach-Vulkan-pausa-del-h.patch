@@ -1,7 +1,7 @@
 From d924c4ae150e3f49ca6cbbd37b9ba0b0c7c964fb Mon Sep 17 00:00:00 2001
 From: Christopher0309 <81653917+Christopher0309@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 12:44:00 -0400
-Subject: [PATCH 2/9] =?UTF-8?q?Android:=20diagn=C3=B3stico=20de=20juego,?=
+Subject: [PATCH 02/10] =?UTF-8?q?Android:=20diagn=C3=B3stico=20de=20juego,?=
  =?UTF-8?q?=20cach=C3=A9=20Vulkan,=20pausa=20del=20host=20y=20tope=20de=20?=
  =?UTF-8?q?men=C3=BAs=20sin=20tocar=20el=20intervalo=20del=20juego?=
 MIME-Version: 1.0
