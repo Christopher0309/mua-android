@@ -17,7 +17,6 @@ final class Ajustes {
     static final String[][] ESCALADO = {{"nativa", "Nativa 720p"}, {"calidad", "Calidad"},
             {"equilibrado", "Equilibrado"}, {"rendimiento", "Rendimiento"}};
     static final String[][] ANTIALIAS = {{"2x", "2x (original)"}, {"no", "No"}};
-    static final String[][] TEXTURAS = {{"alta", "Altas (original)"}, {"media", "Medias"}, {"baja", "Bajas"}};
     static final String[][] SOMBRAS = {{"todas", "Todas (original)"}, {"una", "Solo la principal"},
             {"no", "No"}};
     static final String[][] ANISO = {{"0", "No"}, {"1", "2x"}, {"2", "4x"}, {"3", "8x"}, {"4", "16x"}};
@@ -56,7 +55,6 @@ final class Ajustes {
             case "escalado": return "nativa";
             case "aniso": return "2";
             case "antialias": return "2x";
-            case "texturas": return "alta";
             case "sombras": return "todas";
             case "controles": return "auto";
             case "truco_creditos": return "0";
@@ -79,7 +77,7 @@ final class Ajustes {
 
     /** Lo que guarda una "firma" de los ajustes que requieren reiniciar el juego. */
     String firmaJuego() {
-        return get("idioma") + get("fps") + get("aspecto") + get("escalado") + get("aniso") + get("antialias") + get("texturas") + get("sombras") + on("contador") + on("vsync")
+        return get("idioma") + get("fps") + get("aspecto") + get("escalado") + get("aniso") + get("antialias") + get("sombras") + on("contador") + on("vsync")
                 + on("shaders_async") + on("texto_hd") + on("log_detallado");
     }
 
@@ -133,10 +131,10 @@ final class Ajustes {
     }
 
     /**
-     * alchemy.ini (ajustes gráficos del motor del juego, sección [GFX]) según el antialiasing y las texturas elegidos.
-     * Se escribe en la copia del juego de la app antes de arrancar; el original queda en alchemy.ini.original.
-     *   multiSampleType: 1 = 2x MSAA (lo que trae el juego), 0 = sin antialiasing.
-     *   textureReductionFactor / prefer16BitTextures: texturas a menor tamaño y de 16 bits.
+     * alchemy.ini (ajustes gráficos del motor del juego, sección [GFX]) según el antialiasing elegido. Se escribe en la
+     * copia del juego de la app antes de arrancar; el original queda en alchemy.ini.original, que es el que identifica
+     * el juego (game_files.cpp). multiSampleType: 1 = 2x MSAA (lo que trae el juego), 0 = sin antialiasing.
+     * No se reducen texturas: con textureReductionFactor (1 o 2) el juego se queda en negro (probado en la 0.1.33).
      */
     void prepararAlchemyIni(java.io.File juego) {
         java.io.File ini = new java.io.File(juego, "alchemy.ini");
@@ -146,39 +144,17 @@ final class Ajustes {
                 if (!ini.isFile()) return;
                 java.nio.file.Files.copy(ini.toPath(), original.toPath());
             }
-            String texturas = get("texturas");
-            if (!"no".equals(get("antialias")) && "alta".equals(texturas)) {
-                // Todo como trae el juego: el archivo original, idéntico.
+            String texto = new String(java.nio.file.Files.readAllBytes(original.toPath()),
+                    java.nio.charset.StandardCharsets.ISO_8859_1);
+            if (!"no".equals(get("antialias"))) {
+                // Como trae el juego: el archivo original, idéntico.
                 java.nio.file.Files.copy(original.toPath(), ini.toPath(),
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 return;
             }
-            String texto = new String(java.nio.file.Files.readAllBytes(original.toPath()),
-                    java.nio.charset.StandardCharsets.ISO_8859_1);
-            StringBuilder gfx = new StringBuilder("[GFX]\r\n");
-            gfx.append("multiSampleType = ").append("no".equals(get("antialias")) ? "0" : "1").append("\r\n");
-            if (!"alta".equals(texturas)) {
-                gfx.append("textureReductionFactor = ").append("baja".equals(texturas) ? "2" : "1").append("\r\n");
-            }
-            if ("baja".equals(texturas)) gfx.append("prefer16BitTextures = true\r\n");
-            StringBuilder salida = new StringBuilder();
-            boolean enGfx = false;
-            for (String linea : texto.split("\r?\n", -1)) {
-                String t = linea.trim();
-                if (t.startsWith("[")) {
-                    enGfx = t.equalsIgnoreCase("[GFX]");
-                    salida.append(enGfx ? gfx : linea + "\r\n");
-                    continue;
-                }
-                String clave = t.contains("=") ? t.substring(0, t.indexOf('=')).trim().toLowerCase(java.util.Locale.ROOT)
-                        : "";
-                if (enGfx && (clave.equals("multisampletype") || clave.equals("texturereductionfactor")
-                        || clave.equals("prefer16bittextures"))) {
-                    continue;
-                }
-                if (!linea.isEmpty()) salida.append(linea).append("\r\n");
-            }
-            java.nio.file.Files.write(ini.toPath(), salida.toString().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            // Solo se cambia el valor; el resto del archivo queda byte a byte igual.
+            String nuevo = texto.replaceFirst("(?m)^([ \\t]*multiSampleType[ \\t]*=[ \\t]*)[0-9]+", "$1" + "0");
+            java.nio.file.Files.write(ini.toPath(), nuevo.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
         } catch (java.io.IOException e) {
             android.util.Log.w("MUA", "alchemy.ini", e);
         }

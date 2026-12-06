@@ -97,9 +97,6 @@ final class PanelAjustes extends FrameLayout {
         opciones(lista, "Antialiasing del juego",
                 "Suaviza los bordes. Quitarlo ahorra bastante trabajo a la GPU y calienta menos.", "antialias",
                 Ajustes.ANTIALIAS);
-        opciones(lista, "Calidad de texturas",
-                "Medias y Bajas usan texturas más pequeñas: menos memoria y menos calor, la imagen se ve más suave.",
-                "texturas", Ajustes.TEXTURAS);
         opciones(lista, "Sombras",
                 "Cada luz con sombra dibuja la escena otra vez. «Solo la principal» o «No» calientan menos el teléfono.",
                 "sombras", Ajustes.SOMBRAS);
