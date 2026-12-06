@@ -29,6 +29,7 @@ final class PanelAjustes extends FrameLayout {
         /** Cambia entre el panel de ajustes y el de trucos. */
         void abrirPanel(boolean trucos);
         void importarPartidas();
+        Actualizador actualizador();
     }
 
     private static final int CYAN = 0xFF3FE0FF, GOLD = 0xFFF2C14E, TEXTO = 0xFFE6F7FF, TENUE = 0xFF8AA7B4;
@@ -135,6 +136,8 @@ final class PanelAjustes extends FrameLayout {
         filaPartidas.addView(boton("Exportar partidas", false, v -> acciones.exportarPartidas()));
         filaPartidas.addView(boton("Importar partidas", false, v -> acciones.importarPartidas()));
         lista.addView(filaPartidas);
+
+        construirActualizaciones(lista);
         }
 
         aviso = texto("", 13, GOLD, false);
@@ -169,6 +172,80 @@ final class PanelAjustes extends FrameLayout {
         seccion(lista, "PROGRESO");
         opciones(lista, "Créditos de S.H.I.E.L.D.", "Multiplica los créditos que ganas.", "truco_creditos",
                 Ajustes.CREDITOS);
+    }
+
+    /** Versión instalada, la publicada en GitHub y los botones para buscar e instalar (Actualizador.java). */
+    private void construirActualizaciones(LinearLayout lista) {
+        Actualizador act = acciones.actualizador();
+        seccion(lista, "ACTUALIZACIONES");
+        TextView versiones = texto("", 15, TEXTO, true);
+        versiones.setPadding(0, px(10), 0, 0);
+        lista.addView(versiones);
+        TextView estado = texto("", 13, TENUE, false);
+        lista.addView(estado);
+        TextView notas = texto("", 12, TENUE, false);
+        lista.addView(notas);
+        LinearLayout fila = new LinearLayout(getContext());
+        fila.setGravity(Gravity.CENTER);
+        fila.setPadding(0, px(6), 0, px(4));
+        TextView buscar = boton("Buscar actualización", false, v -> act.buscar(null));
+        TextView actualizar = boton("Actualizar", true, v -> act.actualizar());
+        TextView llave = boton("Llave de GitHub", false, v -> pedirLlave(act));
+        fila.addView(buscar);
+        fila.addView(actualizar);
+        fila.addView(llave);
+        lista.addView(fila);
+        Runnable refresco = () -> {
+            versiones.setText("Instalada: " + act.instalada + "   ·   Disponible: "
+                    + (act.disponible == null ? "—" : act.disponible));
+            String m = act.mensaje;
+            if (m.isEmpty()) {
+                m = act.tieneLlave() ? "Toca «Buscar actualización» para ver si hay una versión nueva."
+                        : "Para recibir actualizaciones, pega primero la llave de GitHub (solo lectura).";
+            }
+            estado.setText(m);
+            estado.setTextColor(act.hayNueva() ? GOLD : TENUE);
+            boolean verNotas = act.hayNueva() && !act.notas.isEmpty();
+            notas.setText(verNotas ? "Novedades: " + act.notas : "");
+            notas.setVisibility(verNotas ? VISIBLE : GONE);
+            actualizar.setVisibility(act.hayNueva() ? VISIBLE : GONE);
+            buscar.setEnabled(!act.trabajando);
+            actualizar.setEnabled(!act.trabajando);
+            buscar.setAlpha(act.trabajando ? 0.5f : 1f);
+            actualizar.setAlpha(act.trabajando ? 0.5f : 1f);
+            llave.setText(act.tieneLlave() ? "Cambiar llave" : "Llave de GitHub");
+        };
+        refresco.run();
+        refrescos.add(refresco);
+        act.setOyente(() -> { for (Runnable r : refrescos) r.run(); });
+    }
+
+    private void pedirLlave(Actualizador act) {
+        android.widget.EditText campo = new android.widget.EditText(getContext());
+        campo.setHint("github_pat_…");
+        campo.setSingleLine(true);
+        campo.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new android.app.AlertDialog.Builder(getContext())
+                .setTitle("Llave de GitHub")
+                .setMessage("En GitHub: Settings › Developer settings › Fine-grained tokens › Generate new token. "
+                        + "Repository access: solo «" + Actualizador.REPO.substring(Actualizador.REPO.indexOf('/') + 1)
+                        + "». Permissions › Contents: Read-only. Copia la llave y pégala aquí; solo se guarda en "
+                        + "este teléfono.")
+                .setView(campo)
+                .setPositiveButton("Guardar y buscar", (d, w) -> {
+                    String s = campo.getText().toString().trim();
+                    if (s.isEmpty()) return;
+                    ajustes.set(Actualizador.LLAVE, s);
+                    act.buscar(null);
+                })
+                .setNeutralButton("Borrar llave", (d, w) -> {
+                    ajustes.set(Actualizador.LLAVE, "");
+                    act.mensaje = "";
+                    for (Runnable r : refrescos) r.run();
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
     }
 
     private void seccion(LinearLayout lista, String nombre) {

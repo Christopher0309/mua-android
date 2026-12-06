@@ -42,6 +42,7 @@ public class MuaActivity extends SDLActivity
     private TouchControlsView controles;
     private PanelAjustes panel;
     private InputManager inputManager;
+    private Actualizador actualizador;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -75,6 +76,7 @@ public class MuaActivity extends SDLActivity
         }
         aplicarRendimiento();
         pedir60Hz();
+        buscarActualizacionAlAbrir();
 
         if (mLayout != null) {
             controles = new TouchControlsView(this);
@@ -270,6 +272,26 @@ public class MuaActivity extends SDLActivity
         startActivity(new Intent(this, ReinicioActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         finishAndRemoveTask();
         Process.killProcess(Process.myPid());
+    }
+
+    // ---------------------------------------------------------------- actualizaciones
+
+    @Override
+    public Actualizador actualizador() {
+        if (actualizador == null) actualizador = new Actualizador(this, ajustes);
+        return actualizador;
+    }
+
+    /** Al abrir el juego, si hay llave, pregunta en segundo plano y avisa solo si hay una versión nueva. */
+    private void buscarActualizacionAlAbrir() {
+        Actualizador act = actualizador();
+        if (!act.tieneLlave()) return;
+        act.buscar(() -> {
+            if (act.hayNueva()) {
+                android.widget.Toast.makeText(this, "Hay una actualización de MUA Android (" + act.disponible
+                        + "). Abre el menú (Atrás) › Actualizaciones.", android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     // ---------------------------------------------------------------- respaldo de partidas
