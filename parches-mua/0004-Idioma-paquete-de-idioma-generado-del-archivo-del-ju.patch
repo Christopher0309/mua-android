@@ -1,7 +1,7 @@
-From b1f2736795004fdb311495212b5176c45d3b9aad Mon Sep 17 00:00:00 2001
-From: port <port@local>
+From 45d7919540ed81b546df1b27cf8b011d9ef50054 Mon Sep 17 00:00:00 2001
+From: Christopher0309 <81653917+Christopher0309@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 13:50:59 -0400
-Subject: [PATCH 4/8] =?UTF-8?q?Idioma:=20paquete=20de=20idioma=20generado?=
+Subject: [PATCH 4/9] =?UTF-8?q?Idioma:=20paquete=20de=20idioma=20generado?=
  =?UTF-8?q?=20del=20archivo=20del=20juego=20(textos=20.spab,=20fuentes=20c?=
  =?UTF-8?q?on=20=C3=A1=20=C3=B1=20=C2=A1=20=C2=BF),=20overlay=20del=20wad?=
  =?UTF-8?q?=20con=20entradas=20nuevas=20y=20build.ini=20virtual?=

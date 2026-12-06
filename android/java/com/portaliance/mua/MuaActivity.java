@@ -75,7 +75,8 @@ public class MuaActivity extends SDLActivity
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
         aplicarRendimiento();
-        pedir60Hz();
+        pedirFrecuencia();
+        ajustarSalida();
         buscarActualizacionAlAbrir();
 
         if (mLayout != null) {
@@ -416,19 +417,45 @@ public class MuaActivity extends SDLActivity
      * El juego nunca pasa de 60 FPS: pide a la pantalla (120 Hz adaptable en el S25 Ultra) un modo de 60 Hz.
      * Con VSync (FIFO) eso pone el tope de 60 y la pantalla gasta menos que a 120 Hz.
      */
-    private void pedir60Hz() {
+    /**
+     * La pantalla a 60 Hz, o a 120 Hz en el modo de 40 FPS: 40 es un tercio de 120, así cada cuadro dura lo mismo (tres
+     * refrescos) y se ve parejo. Si la pantalla no tiene 120 Hz, se queda en 60.
+     */
+    private void pedirFrecuencia() {
+        float hz = "40".equals(ajustes.get("fps")) ? 120f : 60f;
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         android.view.Display display = getWindowManager().getDefaultDisplay();
         android.view.Display.Mode actual = display.getMode();
-        for (android.view.Display.Mode m : display.getSupportedModes()) {
-            if (Math.abs(m.getRefreshRate() - 60f) < 1f && m.getPhysicalWidth() == actual.getPhysicalWidth()
-                    && m.getPhysicalHeight() == actual.getPhysicalHeight()) {
-                lp.preferredDisplayModeId = m.getModeId();
-                break;
+        boolean encontrado = false;
+        for (float buscar : new float[] {hz, 60f}) {
+            for (android.view.Display.Mode m : display.getSupportedModes()) {
+                if (Math.abs(m.getRefreshRate() - buscar) < 1f && m.getPhysicalWidth() == actual.getPhysicalWidth()
+                        && m.getPhysicalHeight() == actual.getPhysicalHeight()) {
+                    lp.preferredDisplayModeId = m.getModeId();
+                    lp.preferredRefreshRate = buscar;
+                    encontrado = true;
+                    break;
+                }
             }
+            if (encontrado) break;
         }
-        lp.preferredRefreshRate = 60f;
+        if (!encontrado) lp.preferredRefreshRate = 60f;
         getWindow().setAttributes(lp);
+    }
+
+    /**
+     * Con FSR, la imagen final se hace de 720 de alto en vez de la resolución completa de la pantalla, y la amplía el
+     * hardware de composición del teléfono, que no gasta GPU. FSR trabaja así sobre menos de la mitad de píxeles.
+     */
+    private void ajustarSalida() {
+        if (mSurface == null || !ajustes.on("salida_720") || "nativa".equals(ajustes.escaladoEfectivo())) return;
+        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+        int largo = Math.max(dm.widthPixels, dm.heightPixels), corto = Math.min(dm.widthPixels, dm.heightPixels);
+        if (corto <= 720) return;
+        int ancho = Math.round(largo * 720f / corto) & ~1;
+        mSurface.getHolder().setFixedSize(ancho, 720);
+        Log.i(TAG, "Imagen final " + ancho + "x720 (la pantalla es " + largo + "x" + corto + ")");
     }
 
     private void aplicarRendimiento() {

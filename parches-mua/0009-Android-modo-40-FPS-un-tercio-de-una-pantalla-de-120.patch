@@ -1,0 +1,26 @@
+From 6f39722f46d8872ec6b005ccac173ed159797e68 Mon Sep 17 00:00:00 2001
+From: Christopher0309 <81653917+Christopher0309@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 12:39:27 -0400
+Subject: [PATCH 9/9] Android: modo 40 FPS (un tercio de una pantalla de 120
+ Hz): fluido y con un tercio menos de trabajo que 60
+
+---
+ src/frame_limiter.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/frame_limiter.h b/src/frame_limiter.h
+index 330ed7f..5bb55d0 100644
+--- a/src/frame_limiter.h
++++ b/src/frame_limiter.h
+@@ -17,7 +17,7 @@ inline constexpr int kNativeFrameRate = 30;
+ // The game's own max_fps option defaults to 31; above 60 it means uncapped.
+ inline constexpr int kGameNativeMaxFps = 31;
+ inline constexpr int kGameMaxFpsCeiling = 60;
+-inline constexpr int kFrameRates[] = {kNativeFrameRate, 60, 90, 120, 144, 165, 240, kFrameRateUnlimited};
++inline constexpr int kFrameRates[] = {kNativeFrameRate, 40, 60, 90, 120, 144, 165, 240, kFrameRateUnlimited};
+ 
+ // How a game's own timing meets the launcher's rates. native is the rate labelled Original; with host_limiter the
+ // host paces frames below and above it, otherwise the game's own max_fps interval does.
+-- 
+2.43.0
+

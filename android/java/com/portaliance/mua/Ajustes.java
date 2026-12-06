@@ -11,8 +11,8 @@ import java.util.List;
  */
 final class Ajustes {
     // Opciones de cada ajuste: valor guardado y texto que ve el usuario.
-    static final String[][] FPS = {{"30", "30 (normal)"}, {"60a", "60 adaptable"}, {"60e", "60 estable"},
-            {"60", "60 (máximo)"}};
+    static final String[][] FPS = {{"30", "30 (normal)"}, {"40", "40 (fresco)"}, {"60a", "60 adaptable"},
+            {"60e", "60 estable"}, {"60", "60 (máximo)"}};
     static final String[][] ASPECTO = {{"16:9", "16:9 (original)"}, {"21:9", "Pantalla completa"}};
     static final String[][] ESCALADO = {{"nativa", "Nativa 720p"}, {"calidad", "Calidad"},
             {"equilibrado", "Equilibrado"}, {"rendimiento", "Rendimiento"}};
@@ -64,6 +64,7 @@ final class Ajustes {
             case "shaders_async":
             case "texto_hd":
             case "vibracion":
+            case "salida_720":
                 return true;
             default:
                 return false; // sostenido, log_detallado
@@ -72,7 +73,8 @@ final class Ajustes {
 
     /** Lo que guarda una "firma" de los ajustes que requieren reiniciar el juego. */
     String firmaJuego() {
-        return get("idioma") + get("fps") + get("aspecto") + get("escalado") + get("aniso") + on("contador") + on("vsync")
+        return get("idioma") + get("fps") + get("aspecto") + get("escalado") + get("aniso") + on("salida_720")
+                + on("contador") + on("vsync")
                 + on("shaders_async") + on("texto_hd") + on("log_detallado");
     }
 

@@ -84,7 +84,7 @@ final class PanelAjustes extends FrameLayout {
                 "idioma", Ajustes.IDIOMA);
 
         seccion(lista, "GRÁFICOS");
-        opciones(lista, "Límite de FPS", "30 es el ritmo original del juego; 60 es más fluido y gasta más batería. 60 adaptable baja a 30 mientras el teléfono está caliente; 60 estable se queda en 60 y, para aguantarlo, dibuja en Rendimiento.",
+        opciones(lista, "Límite de FPS", "30 es el ritmo original del juego. 40 es más fluido que 30 y calienta mucho menos que 60 (necesita pantalla de 120 Hz para verse parejo). 60 es lo más fluido y lo que más calienta: 60 adaptable baja a 30 mientras el teléfono está caliente; 60 estable se queda en 60 y, para aguantarlo, dibuja en Rendimiento (con Equilibrado también va casi siempre a 60).",
                 "fps", Ajustes.FPS);
         interruptor(lista, "Contador de FPS", "Muestra los FPS y el tiempo por cuadro en una esquina.", "contador");
         opciones(lista, "Relación de aspecto", "Pantalla completa dibuja en 21:9 para llenar el teléfono sin barras.",
@@ -102,9 +102,14 @@ final class PanelAjustes extends FrameLayout {
         interruptor(lista, "Compilar shaders en segundo plano",
                 "Evita tirones la primera vez que aparece un efecto (puede faltar algo un instante).",
                 "shaders_async");
+        interruptor(lista, "Imagen final a 720p",
+                "Menos trabajo para la GPU y menos calor: la pantalla del teléfono amplía la imagen sin gastar. "
+                        + "Desactívalo solo si notas la imagen menos nítida.", "salida_720");
         interruptor(lista, "Rendimiento sostenido",
                 "Pide al sistema velocidades estables para partidas largas (algo menos de pico, menos calor).",
                 "sostenido");
+        lista.addView(texto("Consejo: jugar mientras el teléfono carga lo calienta más y baja los FPS antes.", 12,
+                TENUE, false));
         interruptor(lista, "Registro detallado", "Solo para diagnosticar problemas: escribe más en el log.",
                 "log_detallado");
 

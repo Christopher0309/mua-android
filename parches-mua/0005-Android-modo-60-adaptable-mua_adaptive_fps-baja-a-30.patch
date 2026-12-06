@@ -1,7 +1,7 @@
-From 5d25a0e4194dd1d5ebae534c867cf303c59a80fb Mon Sep 17 00:00:00 2001
-From: Port Aliance <port@localhost>
+From 379c271c807c374687b1e108b4028a33b28a87f6 Mon Sep 17 00:00:00 2001
+From: Christopher0309 <81653917+Christopher0309@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 16:27:59 -0400
-Subject: [PATCH 5/8] Android: modo 60 adaptable (mua_adaptive_fps): baja a 30
+Subject: [PATCH 5/9] Android: modo 60 adaptable (mua_adaptive_fps): baja a 30
  con calor o cuadros perdidos y vuelve a 60 al enfriarse
 
 ---
