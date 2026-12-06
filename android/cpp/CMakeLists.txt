@@ -81,7 +81,7 @@ set(MUA_HOST_SOURCES
     xex_identity.cpp xmlb.cpp zip_overlay.cpp hang_watchdog.cpp)
 set(MUA_RUNTIME_SOURCES
     alchemy_native.cpp aspect_render.cpp audio_mixer_priority.cpp audio_pcm_firewall.cpp cheat_menu.cpp
-    cheats.cpp crt_native.cpp d3d_state_filter.cpp frame_limiter.cpp android_perf.cpp frame_pacing.cpp gpu_fence_wait.cpp
+    cheats.cpp crt_native.cpp d3d_state_filter.cpp frame_limiter.cpp android_perf.cpp guest_limiter_sleep.cpp frame_pacing.cpp gpu_fence_wait.cpp
     guest_atomics.cpp guest_hook_report.cpp guest_semaphore.cpp indirect_tail_calls.cpp main_menu.cpp
     main_menu_mua2.cpp player_name_hooks.cpp save_diagnostics.cpp skip_intro.cpp sound_stream_ring.cpp
     swap_hooks.cpp xaudio_worker_barrier.cpp)
