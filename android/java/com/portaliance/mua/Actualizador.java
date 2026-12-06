@@ -12,10 +12,6 @@ import android.os.Build;
 import android.provider.Settings;
 import android.util.Log;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -41,8 +37,7 @@ final class Actualizador {
     final String instalada;
     String disponible;      // versión de la última publicación, o null si no se ha buscado
     String notas = "";
-    private long assetId;
-    private long tamano;
+    private String apkUrl;
     String mensaje = "";
     boolean trabajando;
 
@@ -60,7 +55,7 @@ final class Actualizador {
     void setOyente(Oyente o) { oyente = o; }
 
 
-    boolean hayNueva() { return disponible != null && assetId != 0 && esMayor(disponible, instalada); }
+    boolean hayNueva() { return disponible != null && apkUrl != null && esMayor(disponible, instalada); }
 
     private void avisar(String texto, boolean ocupado) {
         activity.runOnUiThread(() -> {
@@ -76,36 +71,32 @@ final class Actualizador {
         avisar("Buscando…", true);
         new Thread(() -> {
             try {
-                JSONObject rel = new JSONObject(leerTexto(api("/releases/latest", "application/vnd.github+json")));
-                String tag = rel.optString("tag_name", "");
-                String version = tag.startsWith("v") ? tag.substring(1) : tag;
-                long id = 0, size = 0;
-                JSONArray assets = rel.optJSONArray("assets");
-                for (int i = 0; assets != null && i < assets.length(); i++) {
-                    JSONObject a = assets.getJSONObject(i);
-                    if (a.optString("name").endsWith(".apk")) {
-                        id = a.getLong("id");
-                        size = a.optLong("size");
-                        break;
-                    }
+                // github.com/<repo>/releases/latest redirige a .../releases/tag/v<versión>. Es la página pública, sin
+                // el límite de 60 consultas por hora de la API para quien no inicia sesión.
+                HttpURLConnection c = abrir("https://github.com/" + REPO + "/releases/latest", false);
+                int code = c.getResponseCode();
+                String destino = c.getHeaderField("Location");
+                c.disconnect();
+                if (code < 300 || code >= 400 || destino == null) throw new CodigoHttp(code);
+                int i = destino.indexOf("/releases/tag/");
+                if (i < 0) {
+                    avisar("Todavía no hay versiones publicadas.", false);
+                    if (alTerminar != null) activity.runOnUiThread(alTerminar);
+                    return;
                 }
-                final long fid = id, fsize = size;
-                final String fnotas = rel.optString("body", "").trim();
+                String tag = Uri.decode(destino.substring(i + "/releases/tag/".length()));
+                String version = tag.startsWith("v") ? tag.substring(1) : tag;
+                // El APK de cada versión se publica con este nombre (herramientas/publicar.sh).
+                String url = "https://github.com/" + REPO + "/releases/download/" + tag + "/mua-android-" + version
+                        + ".apk";
                 activity.runOnUiThread(() -> {
                     disponible = version;
-                    assetId = fid;
-                    tamano = fsize;
-                    notas = fnotas;
+                    apkUrl = url;
                 });
-                if (fid == 0) {
-                    avisar("La versión " + version + " no trae APK.", false);
-                } else if (esMayor(version, instalada)) {
-                    avisar("Hay una versión nueva: " + version + " (" + (fsize >> 20) + " MB).", false);
-                } else {
-                    avisar("Tienes la última versión.", false);
-                }
+                avisar(esMayor(version, instalada) ? "Hay una versión nueva: " + version + "."
+                        : "Tienes la última versión.", false);
             } catch (CodigoHttp e) {
-                avisar(e.codigo == 404 ? "Todavía no hay versiones publicadas."
+                avisar(e.codigo == 404 ? "No encontré el repositorio de actualizaciones."
                         : e.codigo == 403 || e.codigo == 429 ? "GitHub limita las consultas: prueba en un rato."
                         : "GitHub respondió " + e.codigo + ".", false);
             } catch (Exception e) {
@@ -138,7 +129,6 @@ final class Actualizador {
                 PackageInstaller.SessionParams params =
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(activity.getPackageName());
-                if (tamano > 0) params.setSize(tamano);
                 if (Build.VERSION.SDK_INT >= 31) {
                     // Sin ventana de confirmación si esta app fue la que instaló la versión actual; si no (la primera
                     // vez, instalada por cable), Android la pide igual.
@@ -146,7 +136,9 @@ final class Actualizador {
                 }
                 sesionId = instalador.createSession(params);
                 try (PackageInstaller.Session sesion = instalador.openSession(sesionId)) {
-                    HttpURLConnection c = api("/releases/assets/" + assetId, "application/octet-stream");
+                    HttpURLConnection c = abrir(apkUrl, true);
+                    if (c.getResponseCode() != 200) throw new CodigoHttp(c.getResponseCode());
+                    long tamano = c.getContentLengthLong();
                     try (InputStream in = c.getInputStream();
                          OutputStream out = sesion.openWrite("mua.apk", 0, tamano > 0 ? tamano : -1)) {
                         byte[] buf = new byte[1 << 16];
@@ -224,43 +216,14 @@ final class Actualizador {
         CodigoHttp(int codigo) { super("HTTP " + codigo); this.codigo = codigo; }
     }
 
-    /**
-     * Una petición a la API pública del repositorio. Las descargas redirigen a otro servidor (enlace firmado de
-     * GitHub): se sigue a mano para comprobar la respuesta.
-     */
-    private HttpURLConnection api(String ruta, String accept) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com/repos/" + REPO + ruta)
-                .openConnection();
-        c.setInstanceFollowRedirects(false);
+    /** Una petición a github.com. Las descargas redirigen al servidor de archivos de GitHub (https). */
+    private static HttpURLConnection abrir(String url, boolean seguirRedirecciones) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setInstanceFollowRedirects(seguirRedirecciones);
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("Accept", accept);
-        c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
         c.setRequestProperty("User-Agent", "MUA-Android-Actualizador");
-        int code = c.getResponseCode();
-        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-            String destino = c.getHeaderField("Location");
-            c.disconnect();
-            HttpURLConnection d = (HttpURLConnection) new URL(destino).openConnection();
-            d.setConnectTimeout(15000);
-            d.setReadTimeout(30000);
-            d.setRequestProperty("User-Agent", "MUA-Android-Actualizador");
-            code = d.getResponseCode();
-            if (code != 200) throw new CodigoHttp(code);
-            return d;
-        }
-        if (code != 200) throw new CodigoHttp(code);
         return c;
-    }
-
-    private static String leerTexto(HttpURLConnection c) throws IOException {
-        try (InputStream in = c.getInputStream()) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            return out.toString("UTF-8");
-        }
     }
 
     /** "0.1.25" > "0.1.24", comparando número a número. */
