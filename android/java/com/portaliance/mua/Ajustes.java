@@ -93,7 +93,7 @@ final class Ajustes {
             args.add("--mua_language_dir=" + new java.io.File(cache, "idioma/" + idioma).getAbsolutePath());
         }
         // "60a": 60 que baja solo a 30 con el teléfono caliente o perdiendo cuadros (frame_limiter.cpp).
-        // "60e": 60 fijos; dibuja como mínimo con FSR Calidad para que la GPU aguante 60 aunque el teléfono se caliente.
+        // "60e": 60 fijos; dibuja con FSR Rendimiento para que la GPU aguante 60 aunque el teléfono se caliente.
         String fps = get("fps");
         boolean adaptable = "60a".equals(fps);
         boolean estable = "60e".equals(fps);
@@ -122,9 +122,11 @@ final class Ajustes {
         args.add("--log_level=" + (on("log_detallado") ? "debug" : "info"));
     }
 
-    /** El escalado con el que arranca el juego: "60 estable" no deja dibujar a resolución nativa. */
+    /**
+     * El escalado con el que arranca el juego. "60 estable" dibuja en Rendimiento: medido en el S25 Ultra caliente
+     * (GPU limitada a 525-734 MHz), Calidad y Equilibrado caen a 50-57 FPS y Rendimiento aguanta 60.
+     */
     String escaladoEfectivo() {
-        String escalado = get("escalado");
-        return "60e".equals(get("fps")) && "nativa".equals(escalado) ? "calidad" : escalado;
+        return "60e".equals(get("fps")) ? "rendimiento" : get("escalado");
     }
 }

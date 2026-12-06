@@ -83,13 +83,13 @@ final class PanelAjustes extends FrameLayout {
                 "idioma", Ajustes.IDIOMA);
 
         seccion(lista, "GRÁFICOS");
-        opciones(lista, "Límite de FPS", "30 es el ritmo original del juego; 60 es más fluido y gasta más batería. 60 adaptable baja a 30 mientras el teléfono está caliente; 60 estable se queda en 60 y, para aguantarlo, dibuja como mínimo en Calidad.",
+        opciones(lista, "Límite de FPS", "30 es el ritmo original del juego; 60 es más fluido y gasta más batería. 60 adaptable baja a 30 mientras el teléfono está caliente; 60 estable se queda en 60 y, para aguantarlo, dibuja en Rendimiento.",
                 "fps", Ajustes.FPS);
         interruptor(lista, "Contador de FPS", "Muestra los FPS y el tiempo por cuadro en una esquina.", "contador");
         opciones(lista, "Relación de aspecto", "Pantalla completa dibuja en 21:9 para llenar el teléfono sin barras.",
                 "aspecto", Ajustes.ASPECTO);
         opciones(lista, "Resolución (AMD FSR)",
-                "Dibuja por debajo de 720p y reescala con nitidez: más FPS y menos calor. Con 60 estable, Nativa se usa como Calidad.", "escalado",
+                "Dibuja por debajo de 720p y reescala con nitidez: más FPS y menos calor. Con 60 estable se usa siempre Rendimiento.", "escalado",
                 Ajustes.ESCALADO);
         opciones(lista, "Filtro de texturas", "Nitidez de las texturas en ángulo (anisotrópico).", "aniso",
                 Ajustes.ANISO);
