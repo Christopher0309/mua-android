@@ -1,10 +1,9 @@
-From 12e875cda7b669dd848cd0fe635257b8cc717bbe Mon Sep 17 00:00:00 2001
+From 0e32e7bedd7666d49d2f5200607dc457c36adfb7 Mon Sep 17 00:00:00 2001
 From: Port Aliance <port@localhost>
 Date: Sun, 6 Dec 2026 11:03:48 -0400
 Subject: [PATCH 7/8] Android: CPU real por hilo en el Performance Hint, GPU
  MHz/tope/temperatura en Device:, esperas a la GPU sin giro en vacio
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  src/android_perf.cpp   | 82 +++++++++++++++++++++++++++++++++++-------
  src/gpu_fence_wait.cpp | 26 ++++++++++++++

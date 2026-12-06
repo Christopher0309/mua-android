@@ -1,4 +1,4 @@
-From 42aee3d657af95b46cc0ffd8f7109efd2d7d1701 Mon Sep 17 00:00:00 2001
+From 3bc7fedd13d65f79723c48aaf30504000ec1c8a2 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Sat, 5 Dec 2026 12:44:00 -0400
 Subject: [PATCH 2/8] =?UTF-8?q?Android:=20diagn=C3=B3stico=20de=20juego,?=
@@ -8,7 +8,6 @@ MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  src/frame_limiter.cpp         | 28 ++++++++++++++++++++++++++++
  src/frame_limiter.h           | 10 ++++++++++
