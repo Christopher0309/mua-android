@@ -146,9 +146,15 @@ final class Ajustes {
                 if (!ini.isFile()) return;
                 java.nio.file.Files.copy(ini.toPath(), original.toPath());
             }
+            String texturas = get("texturas");
+            if (!"no".equals(get("antialias")) && "alta".equals(texturas)) {
+                // Todo como trae el juego: el archivo original, idéntico.
+                java.nio.file.Files.copy(original.toPath(), ini.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                return;
+            }
             String texto = new String(java.nio.file.Files.readAllBytes(original.toPath()),
                     java.nio.charset.StandardCharsets.ISO_8859_1);
-            String texturas = get("texturas");
             StringBuilder gfx = new StringBuilder("[GFX]\r\n");
             gfx.append("multiSampleType = ").append("no".equals(get("antialias")) ? "0" : "1").append("\r\n");
             if (!"alta".equals(texturas)) {

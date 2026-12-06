@@ -1,0 +1,35 @@
+From f17a15e780c5f22208e623687f180877e8cd6fa5 Mon Sep 17 00:00:00 2001
+From: Christopher0309 <81653917+Christopher0309@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 14:07:09 -0400
+Subject: [PATCH 11/11] Identificar el juego por alchemy.ini.original cuando la
+ app edita alchemy.ini
+
+---
+ src/game_files.cpp | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/src/game_files.cpp b/src/game_files.cpp
+index 0dc5208..a69e847 100644
+--- a/src/game_files.cpp
++++ b/src/game_files.cpp
+@@ -43,7 +43,16 @@ bool IsKnownTitle(std::span<const GameProfile> profiles, uint32_t title_id) {
+ std::string FirstMissingCompanion(const std::filesystem::path& game_dir, const GameProfile& profile) {
+   for (const CompanionFile& file : profile.companion_files) {
+     std::error_code ec;
+-    const uintmax_t size = std::filesystem::file_size(game_dir / std::filesystem::path(file.path), ec);
++    // The Android app edits alchemy.ini (graphics options) and keeps the shipped copy as <name>.original: the copy
++    // is the one that identifies the game.
++    std::filesystem::path path = game_dir / std::filesystem::path(file.path);
++    std::filesystem::path original = path;
++    original += ".original";
++    if (std::filesystem::is_regular_file(original, ec)) {
++      path = original;
++    }
++    ec.clear();
++    const uintmax_t size = std::filesystem::file_size(path, ec);
+     if (ec || size != file.size) {
+       return std::string(file.path);
+     }
+-- 
+2.43.0
+

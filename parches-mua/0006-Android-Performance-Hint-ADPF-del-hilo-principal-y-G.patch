@@ -1,7 +1,7 @@
 From 1aa1edda86478c5220c366894750fcdf85146718 Mon Sep 17 00:00:00 2001
 From: Christopher0309 <81653917+Christopher0309@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 17:16:32 -0400
-Subject: [PATCH 06/10] Android: Performance Hint (ADPF) del hilo principal y
+Subject: [PATCH 06/11] Android: Performance Hint (ADPF) del hilo principal y
  GPU Commands, y linea Device: con temperatura, GPU y trabajo por cuadro
 
 ---
